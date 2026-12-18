@@ -25,15 +25,15 @@
     <div class="zone-head"><span class="zone-name">THE BANKER</span><span class="zone-note" id="banker-note">he plays to land on 7</span></div>
     <div class="piles">
       <div class="pile" id="bank-pile-cut">
-        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="pile-total" id="bank-total-cut">0</span></div>
+        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="bolt-chip hidden" id="bank-bolt-cut">BOLT IN PLAY</span><span class="pile-total" id="bank-total-cut">0</span></div>
         <div class="pile-cards" id="bank-cards-cut"></div>
       </div>
       <div class="pile" id="bank-pile-set">
-        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="pile-total" id="bank-total-set">0</span></div>
+        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="bolt-chip hidden" id="bank-bolt-set">BOLT IN PLAY</span><span class="pile-total" id="bank-total-set">0</span></div>
         <div class="pile-cards" id="bank-cards-set"></div>
       </div>
       <div class="side-stack">
-        <div class="mini-label">BANKER HAND</div>
+        <div class="mini-label" id="bank-hand-label">BANKER HAND · 5 HIDDEN</div>
         <div class="backs" id="bank-backs"></div>
         <div class="mini-label" style="margin-top:8px">HIS DISCARD SHOWS</div>
         <div class="discard-slot" id="bank-discard"></div>
@@ -44,11 +44,17 @@
   <!-- middle: stack tray + message -->
   <section id="midline">
     <div id="stack-tray">
-      <div class="tray-label">YOUR DECK — TOP CARDS</div>
-      <div class="tray-cards" id="tray-cards"></div>
-      <div class="tray-hint" id="tray-hint">STACK reorders the top two. Once a round.</div>
+      <div class="tray-label">YOUR DECK</div>
+      <div class="tray-row">
+        <div class="tray-cards" id="tray-cards"></div>
+        <div class="tray-text">
+          <div class="tray-word">STACK</div>
+          <div class="tray-hint" id="tray-hint">Reorder the top two cards. Once a round.</div>
+        </div>
+      </div>
     </div>
     <div id="message" role="status">Your move.</div>
+    <div id="score-panel"><span class="score-label">SCORE</span><span id="score-line">YOU 0 · BANKER 0</span></div>
     <div id="turn-lamp"><span id="turn-who">YOUR TURN</span></div>
   </section>
 
@@ -56,11 +62,11 @@
   <section id="player-zone">
     <div class="piles">
       <div class="pile" id="you-pile-cut">
-        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="pile-total" id="you-total-cut">0</span><span class="pile-need" id="you-need-cut"></span></div>
+        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="bolt-chip hidden" id="you-bolt-cut">BOLT IN PLAY</span><span class="pile-total" id="you-total-cut">0</span><span class="pile-need" id="you-need-cut"></span></div>
         <div class="pile-cards" id="you-cards-cut"></div>
       </div>
       <div class="pile" id="you-pile-set">
-        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="pile-total" id="you-total-set">0</span><span class="pile-need" id="you-need-set"></span></div>
+        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="bolt-chip hidden" id="you-bolt-set">BOLT IN PLAY</span><span class="pile-total" id="you-total-set">0</span><span class="pile-need" id="you-need-set"></span></div>
         <div class="pile-cards" id="you-cards-set"></div>
       </div>
       <div class="side-stack">
@@ -85,12 +91,12 @@
     <div class="title-card">
       <div class="title-seven">7</div>
       <h1>ONE BEAT AHEAD</h1>
+      <div class="title-suits"><span class="s-spade">♠</span><span class="s-heart">♥</span><span class="s-diamond">◆</span><span class="s-club">♣</span></div>
       <p class="tagline">You don't win with the biggest card.<br>You win by stacking your deck — then being right.</p>
       <div class="howto">
         <div><b>STACK</b> — once a round, reorder the top two cards of your deck.</div>
         <div><b>PLAY</b> — lay a card on CUT ♠◆ or SET ♥♣. On-suit counts full, off-suit counts half.</div>
-        <div><b>LAND ON 7</b> — your better pile is your score. Exactly 7 with a BOLT in play is a <b>BIG SEVEN</b> and takes the round outright.</div>
-        <div>First to <b>3 round wins</b> takes the match. One lifeline per match replays a lost round.</div>
+        <div><b>LAND ON 7</b> — exactly 7 with a BOLT in play is a <b>BIG SEVEN</b> and takes the round. First to <b>3 round wins</b> takes the match.</div>
       </div>
       <button id="btn-start" class="big-btn">PLAY</button>
       <div class="title-foot">keyboard &amp; mouse · 1–5 pick a card · S stacks · C / T pick a pile · ⏎ plays</div>

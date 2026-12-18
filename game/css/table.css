@@ -41,7 +41,8 @@ button{font-family:inherit; cursor:pointer;}
 .pile-name{font-size:16px; letter-spacing:3px; font-weight:bold;}
 .pile-total{margin-left:auto; font-size:34px; font-weight:bold; line-height:1; border:2px solid var(--line); min-width:48px; text-align:center; padding:1px 6px; background:var(--felt);}
 .pile-total.seven{background:var(--amber);}
-.pile-need{font-size:15px; font-style:italic;}
+.pile-need{font-size:16px; font-style:italic; font-weight:bold;}
+.bolt-chip{font-size:12px; font-weight:bold; letter-spacing:1px; background:var(--amber); border:2px solid var(--line); padding:1px 6px;}
 .pile-cards{display:flex; gap:6px; margin-top:5px; min-height:70px; align-items:flex-start;}
 .side-stack{width:170px; border:2px dashed var(--line); padding:6px 8px; background:var(--paper);}
 .mini-label{font-size:11px; letter-spacing:2px;}
@@ -50,18 +51,23 @@ button{font-family:inherit; cursor:pointer;}
 
 /* middle */
 #midline{display:flex; align-items:center; gap:16px; padding:5px 18px;}
-#stack-tray{border:2px solid var(--line); background:var(--paper); padding:6px 10px; width:430px;}
+#stack-tray{border:2px solid var(--line); background:var(--paper); padding:6px 10px; width:400px;}
 .tray-label{font-size:11px; letter-spacing:2px;}
-.tray-cards{display:flex; gap:6px; margin-top:4px; min-height:70px;}
-.tray-hint{font-size:13px; font-style:italic; margin-top:3px;}
-#message{flex:1; font-size:21px; text-align:center; line-height:1.25;}
+.tray-row{display:flex; gap:10px; align-items:center; margin-top:4px;}
+.tray-cards{display:flex; gap:6px; min-height:70px;}
+.tray-word{font-size:26px; font-weight:bold; letter-spacing:3px;}
+.tray-hint{font-size:13px; font-style:italic; margin-top:2px;}
+#message{flex:1; font-size:20px; text-align:center; line-height:1.25;}
 #message b{color:var(--red);}
+#score-panel{border:3px solid var(--line); background:var(--paper); padding:6px 14px; text-align:center; min-width:210px;}
+.score-label{display:block; font-size:11px; letter-spacing:3px;}
+#score-line{font-size:24px; font-weight:bold;}
 #turn-lamp{border:2px solid var(--line); padding:8px 14px; font-size:16px; letter-spacing:2px; background:var(--green); color:var(--paper); min-width:170px; text-align:center;}
 #turn-lamp.bank{background:var(--red);}
 
 /* hand + actions */
-#hand-row{display:flex; gap:14px; margin-top:8px; align-items:flex-end;}
-#hand{display:flex; gap:8px; flex:1; min-height:136px; align-items:flex-end;}
+#hand-row{display:flex; gap:14px; margin-top:7px; align-items:flex-end;}
+#hand{display:flex; gap:8px; flex:1; min-height:132px; align-items:flex-end; padding-bottom:2px;}
 #actions{width:250px; display:flex; flex-direction:column; gap:6px;}
 .act{font-size:18px; letter-spacing:2px; padding:7px; border:3px solid var(--line); background:var(--paper); font-weight:bold;}
 .act kbd{font-size:13px; border:1px solid currentColor; padding:0 4px;}
@@ -73,14 +79,19 @@ button{font-family:inherit; cursor:pointer;}
 
 /* overlays */
 .overlay{position:absolute; inset:0; background:rgba(20,24,28,.45); display:flex; align-items:center; justify-content:center; z-index:30;}
+#overlay-title{background:rgba(20,24,28,.66);}
+.title-suits{font-size:30px; letter-spacing:10px; margin:2px 0 4px;}
+.title-suits .s-spade{color:var(--ink);} .title-suits .s-heart{color:var(--red);}
+.title-suits .s-diamond{color:#B5761B;} .title-suits .s-club{color:var(--green);}
 .title-card,.stack-card,.end-card{background:var(--paper); border:4px solid var(--line); padding:20px 34px; text-align:center; max-width:720px;}
 .title-seven{font-size:120px; font-weight:bold; line-height:.9; color:var(--red);}
 .title-card h1{font-size:52px; letter-spacing:4px; margin:2px 0 8px;}
 .tagline{font-size:20px; font-style:italic; line-height:1.35;}
-.howto{text-align:left; font-size:16px; line-height:1.5; margin:16px auto 4px; max-width:600px;}
+.howto{text-align:left; font-size:17px; line-height:1.5; margin:14px auto 4px; max-width:600px;}
 .howto div{margin:5px 0;}
 .big-btn{font-size:24px; letter-spacing:3px; font-weight:bold; padding:12px 34px; border:3px solid var(--line); background:var(--green); color:var(--paper); margin-top:14px;}
 .big-btn.alt{background:var(--amber); color:var(--ink);}
+.big-btn.danger{background:var(--red); color:var(--paper);}
 .title-foot{font-size:13px; margin-top:10px; letter-spacing:1px;}
 .stack-card h2{font-size:34px; letter-spacing:3px;}
 .stack-card p{font-size:17px; margin:8px 0 4px;}

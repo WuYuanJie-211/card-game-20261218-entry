@@ -31,9 +31,10 @@
   background:var(--ink); color:var(--paper); padding:0 5px;
 }
 .card.back{
-  background:var(--back); color:var(--paper); display:flex; align-items:center; justify-content:center;
+  background:var(--back); color:var(--amber); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
 }
-.card.back .bignum{font-size:64px; font-weight:bold; color:var(--amber);}
+.card.back .bignum{font-size:40px; font-weight:bold; color:var(--amber); line-height:1;}
+.card.back .backword{font-size:9px; letter-spacing:2px; color:var(--paper);}
 .card.small{width:52px; height:74px; border-width:2px; border-radius:6px;}
 .card.small .val{font-size:19px;} .card.small .suit{font-size:12px;}
 .card.small .face{inset:24px 3px 14px; font-size:11px; gap:0 2px;}
@@ -42,7 +43,8 @@
 .card.small .badge{display:none;}
 .card.small .eff{font-size:9px; bottom:13px; right:2px;}
 .card.mini-back{width:30px; height:44px; border-width:2px; border-radius:4px;}
-.card.mini-back .bignum{font-size:22px;}
+.card.mini-back .bignum{font-size:20px;}
+.card.mini-back .backword{display:none;}
 
 /* hand interaction */
 #hand .card{cursor:pointer; transition:transform .12s ease-out;}

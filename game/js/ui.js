@@ -49,7 +49,7 @@ function cardEl(card, opts) {
 function backEl(small) {
   const el = document.createElement('div');
   el.className = 'card back' + (small ? ' mini-back' : ' small');
-  el.innerHTML = '<div class="bignum">7</div>';
+  el.innerHTML = '<div class="bignum">◆</div><div class="backword">ONE BEAT AHEAD</div>';
   return el;
 }
 
@@ -111,6 +111,7 @@ function render() {
   const backs = $('bank-backs');
   backs.innerHTML = '';
   state.bank.hand.forEach(() => backs.appendChild(backEl(true)));
+  $('bank-hand-label').textContent = 'BANKER HAND · ' + state.bank.hand.length + ' HIDDEN';
   const bd = $('bank-discard');
   bd.innerHTML = '';
   if (state.bank.discardTop) bd.appendChild(cardEl(state.bank.discardTop, { small: true }));
@@ -118,18 +119,23 @@ function render() {
   yd.innerHTML = '';
   if (state.you.discardTop) yd.appendChild(cardEl(state.you.discardTop, { small: true }));
 
-  // Stack tray: the top of your deck, face-down, count visible.
+  // Stack tray: one face-down card stands for your deck; the two cards
+  // you may reorder only turn face-up inside the Stack dialog.
   const tray = $('tray-cards');
   tray.innerHTML = '';
-  state.you.deck.slice(0, 3).forEach((card, i) => {
-    if (state.phase === 'stack' && i < 2) tray.appendChild(cardEl(card, { small: true }));
-    else tray.appendChild(backEl(false));
-  });
+  if (state.you.deck.length > 0) tray.appendChild(backEl(false));
   $('deck-count').textContent = state.you.deck.length;
   $('stack-left').textContent = state.you.stackUsed ? '0/1' : '1/1';
   $('tray-hint').textContent = state.you.stackUsed
     ? 'Stack spent for this round.'
-    : 'STACK reorders the top two. Once a round.';
+    : 'Reorder the top two cards. Once a round.';
+
+  $('score-line').textContent = 'YOU ' + youScore + ' · BANKER ' + bankScore;
+  const boltOn = (player, pile) => player.piles[pile].some((c) => c.kind === 'bolt');
+  $('you-bolt-cut').classList.toggle('hidden', !boltOn(state.you, 'cut'));
+  $('you-bolt-set').classList.toggle('hidden', !boltOn(state.you, 'set'));
+  $('bank-bolt-cut').classList.toggle('hidden', !boltOn(state.bank, 'cut'));
+  $('bank-bolt-set').classList.toggle('hidden', !boltOn(state.bank, 'set'));
 
   const hand = $('hand');
   hand.innerHTML = '';
@@ -146,8 +152,8 @@ function render() {
   $('btn-discard').disabled = !myTurn || !discardMode || !state.picked;
   $('btn-discard').textContent = discardMode ? 'DISCARD PICKED' : 'DISCARD';
   $('act-hint').textContent = discardMode
-    ? 'Now pick a card to discard. The Banker will see it face-up — bluff with it.'
-    : 'Pick a card, then a pile. Keys 1–5 pick, C / T choose pile.';
+    ? 'Pick a card to discard — the Banker sees it. Bluff with it.'
+    : 'Keys 1–5 pick · C / T pile · ⏎ play · S stack';
   $('you-pile-cut').classList.toggle('pickable', myTurn && !discardMode && !!state.picked);
   $('you-pile-set').classList.toggle('pickable', myTurn && !discardMode && !!state.picked);
   $('you-pile-cut').classList.toggle('chosen', state.chosenPile === 'cut');
@@ -157,11 +163,21 @@ function render() {
   if (state.phase === 'play') {
     $('turn-who').textContent = state.turn === 'you' ? 'YOUR TURN' : 'BANKER THINKS…';
     lamp.classList.toggle('bank', state.turn !== 'you');
+  } else if (state.phase === 'matchEnd') {
+    $('turn-who').textContent = 'MATCH OVER';
+    lamp.classList.remove('bank');
+  } else if (state.phase === 'roundEnd') {
+    $('turn-who').textContent = 'ROUND OVER';
+    lamp.classList.remove('bank');
   } else {
     $('turn-who').textContent = 'ROUND ' + state.round;
     lamp.classList.remove('bank');
   }
   $('dimmer').classList.toggle('hidden', !(state.phase === 'play' && state.turn === 'bank'));
+  const terminal = state.phase === 'roundEnd' || state.phase === 'matchEnd';
+  $('message').style.visibility = terminal ? 'hidden' : 'visible';
+  $('score-panel').style.visibility = terminal ? 'hidden' : 'visible';
+  if (terminal) { $('you-need-cut').textContent = ''; $('you-need-set').textContent = ''; }
   if (state.message) $('message').innerHTML = state.message;
 
   $('overlay-title').classList.toggle('hidden', state.phase !== 'title');
@@ -199,6 +215,7 @@ function renderEnd() {
   $('end-match').textContent = 'MATCH: YOU ' + state.wins.you + ' — ' + state.wins.bank + ' BANKER';
   $('btn-next').classList.toggle('hidden', r.matchDone);
   $('btn-again').classList.toggle('hidden', !r.matchDone);
+  $('btn-again').classList.toggle('danger', !youWon);
   $('btn-lifeline').classList.toggle('hidden', r.matchDone || youWon || !state.lifeline);
 }
 

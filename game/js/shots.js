@@ -18,8 +18,10 @@ function stageTable() {
   state.bank.piles.set = [shotCard('heart', 3)];
   state.bank.hand = [shotCard('club', 2), shotCard('spade', 5), shotCard('heart', 6)];
   state.bank.discardTop = shotCard('diamond', 5);
-  // You: CUT reads 5 (2+3, needs 2), SET reads 4. Bolt in play, stack ready.
-  state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 3)];
+  // You: CUT reads 5 (Bolt 2 + spade 2 + the Bolt's +1 token, needs 2),
+  // SET reads 4. Bolt in play, stack ready, the spade 2 in hand lands it.
+  state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 2)];
+  state.you.tokens = { cut: 1, set: 0 };
   state.you.piles.set = [shotCard('heart', 4)];
   state.you.hand = [
     shotCard('spade', 2), shotCard('heart', 5), shotCard('club', 6),
@@ -28,7 +30,7 @@ function stageTable() {
   state.you.discardTop = shotCard('club', 3);
   state.you.deck = [shotCard('heart', 2), shotCard('spade', 6), shotCard('club', 4),
     shotCard('diamond', 5), shotCard('heart', 1)];
-  state.round = 2;
+  state.round = 3; // two rounds played, 1-1: this is the third
   state.wins = { you: 1, bank: 1 };
   state.turn = 'you';
   state.phase = 'play';
@@ -39,29 +41,37 @@ function stageTable() {
 
 function stageEnd(won) {
   stageTable();
-  state.phase = 'roundEnd';
+  // A round ends with both hands empty and four cards played each.
+  state.you.hand = [];
+  state.bank.hand = [];
+  state.picked = null;
+  state.chosenPile = null;
   if (won) {
     state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 3), shotCard('spade', 2)];
+    state.you.piles.set = [shotCard('heart', 4)];
+    state.you.tokens = { cut: 0, set: 1 }; // the Bolt's token sits on SET: 4 + 1 = 5
     state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 2)];
+    state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
     state.wins = { you: 3, bank: 1 };
-    state.round = 3;
+    state.round = 4;
     state.lastResult = {
       winner: 'you', youScore: 7, bankScore: 6,
-      youTotals: { cut: 7, set: 4 }, bankTotals: { cut: 6, set: 3 },
-      bigSeven: true, bigSevenWho: 'you', matchDone: true, round: 3,
+      youTotals: { cut: 7, set: 5 }, bankTotals: { cut: 6, set: 3 },
+      bigSeven: true, bigSevenWho: 'you', matchDone: true, round: 4,
     };
     state.phase = 'matchEnd';
   } else {
     state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 2)];
-    state.you.piles.set = [shotCard('heart', 3)];
-    state.you.tokens = { cut: 0, set: 0 };
+    state.you.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
+    state.you.tokens = { cut: 0, set: 1 }; // Bolt token on SET: 3 + 0 + 1 = 4
     state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 3)];
+    state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)];
     state.you.stackUsed = true;
     state.wins = { you: 1, bank: 3 };
     state.round = 4;
     state.lastResult = {
       winner: 'bank', youScore: 4, bankScore: 7,
-      youTotals: { cut: 4, set: 3 }, bankTotals: { cut: 7, set: 3 },
+      youTotals: { cut: 4, set: 4 }, bankTotals: { cut: 7, set: 3 },
       bigSeven: false, bigSevenWho: null, matchDone: true, round: 4,
     };
     state.phase = 'matchEnd';
