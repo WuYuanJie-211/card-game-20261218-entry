@@ -24,7 +24,7 @@ function stageTable() {
   state.you.tokens = { cut: 1, set: 0 };
   state.you.piles.set = [shotCard('heart', 4)];
   state.you.hand = [
-    shotCard('spade', 2), shotCard('heart', 5), shotCard('club', 6),
+    shotCard('diamond', 2, 'bolt'), shotCard('heart', 5), shotCard('club', 6),
     shotCard('diamond', 1, 'steward'), shotCard('spade', 7, 'raw'),
   ];
   state.you.discardTop = shotCard('club', 3);
