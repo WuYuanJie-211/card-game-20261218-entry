@@ -47,23 +47,25 @@ function stageEnd(won) {
   state.picked = null;
   state.chosenPile = null;
   if (won) {
-    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 3), shotCard('spade', 2)];
+    // CUT: Bolt 2 + spade 3 + spade 1 + the Bolt's +1 token = 7 (Big Seven)
+    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 3), shotCard('spade', 1)];
     state.you.piles.set = [shotCard('heart', 4)];
-    state.you.tokens = { cut: 0, set: 1 }; // the Bolt's token sits on SET: 4 + 1 = 5
+    state.you.tokens = { cut: 1, set: 0 };
     state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 2)];
     state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
     state.wins = { you: 3, bank: 1 };
     state.round = 4;
     state.lastResult = {
       winner: 'you', youScore: 7, bankScore: 6,
-      youTotals: { cut: 7, set: 5 }, bankTotals: { cut: 6, set: 3 },
+      youTotals: { cut: 7, set: 4 }, bankTotals: { cut: 6, set: 3 },
       bigSeven: true, bigSevenWho: 'you', matchDone: true, round: 4,
     };
     state.phase = 'matchEnd';
   } else {
-    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 2)];
+    // CUT: Bolt 2 + spade 1 + the Bolt's +1 token = 4
+    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 1)];
     state.you.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
-    state.you.tokens = { cut: 0, set: 1 }; // Bolt token on SET: 3 + 0 + 1 = 4
+    state.you.tokens = { cut: 1, set: 0 };
     state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 3)];
     state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)];
     state.you.stackUsed = true;
@@ -71,7 +73,7 @@ function stageEnd(won) {
     state.round = 4;
     state.lastResult = {
       winner: 'bank', youScore: 4, bankScore: 7,
-      youTotals: { cut: 4, set: 4 }, bankTotals: { cut: 7, set: 3 },
+      youTotals: { cut: 4, set: 3 }, bankTotals: { cut: 7, set: 3 },
       bigSeven: false, bigSevenWho: null, matchDone: true, round: 4,
     };
     state.phase = 'matchEnd';

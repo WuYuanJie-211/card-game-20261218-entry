@@ -92,7 +92,6 @@ function render() {
   $('wins-bank').textContent = state.wins.bank;
   $('round-no').textContent = state.round;
   $('round-tab').classList.toggle('tense', state.round >= 3);
-  pipsInto($('target-pips'), TARGET);
 
   const bankTotals = renderPile(state.bank, 'cut', 'bank');
   renderPile(state.bank, 'set', 'bank');
@@ -103,6 +102,7 @@ function render() {
 
   const youScore = roundScore(state.you).score;
   const bankScore = roundScore(state.bank).score;
+  pipsInto($('target-pips'), youScore); // the pips fill as your score climbs to 7
   $('you-pile-cut').classList.toggle('leading', youTotals.cut >= youTotals.set && youTotals.cut > 0);
   $('you-pile-set').classList.toggle('leading', youTotals.set > youTotals.cut);
   $('bank-pile-cut').classList.toggle('leading', bankTotals.cut >= bankTotals.set && bankTotals.cut > 0);

@@ -57,7 +57,7 @@ button{font-family:inherit; cursor:pointer;}
 .tray-cards{display:flex; gap:6px; min-height:70px;}
 .tray-word{font-size:26px; font-weight:bold; letter-spacing:3px;}
 .tray-hint{font-size:13px; font-style:italic; margin-top:2px;}
-#message{flex:1; font-size:20px; text-align:center; line-height:1.25;}
+#message{flex:1; font-size:22px; text-align:center; line-height:1.25;}
 #message b{color:var(--red);}
 #score-panel{border:3px solid var(--line); background:var(--paper); padding:6px 14px; text-align:center; min-width:210px;}
 .score-label{display:block; font-size:11px; letter-spacing:3px;}
@@ -80,6 +80,7 @@ button{font-family:inherit; cursor:pointer;}
 /* overlays */
 .overlay{position:absolute; inset:0; background:rgba(20,24,28,.45); display:flex; align-items:center; justify-content:center; z-index:30;}
 #overlay-title{background:rgba(20,24,28,.66);}
+#overlay-end{background:rgba(20,24,28,.58);}
 .title-suits{font-size:30px; letter-spacing:10px; margin:2px 0 4px;}
 .title-suits .s-spade{color:var(--ink);} .title-suits .s-heart{color:var(--red);}
 .title-suits .s-diamond{color:#B5761B;} .title-suits .s-club{color:var(--green);}
