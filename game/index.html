@@ -2,138 +2,152 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=1280">
-<title>One Beat Ahead — a card duel about stacking your deck</title>
-<link rel="stylesheet" href="css/table.css">
-<link rel="stylesheet" href="css/cards.css">
+<title>BRINECROWN — Duel of the Drowned Court</title>
+<link rel="stylesheet" href="css/brine.css">
 </head>
 <body>
-<div id="stage">
-  <!-- top bar -->
-  <header id="topbar">
-    <div class="match-score"><span class="ms-label">MATCH</span>
-      <span class="ms-you">YOU <b id="wins-you">0</b></span><span class="ms-dash">—</span><span class="ms-bank"><b id="wins-bank">0</b> BANKER</span>
-    </div>
-    <div id="round-tab">ROUND <b id="round-no">1</b></div>
-    <div class="target-box"><span class="target-label">TARGET</span><span class="target-seven">7</span>
-      <span class="pips" id="target-pips" aria-hidden="true"></span>
-    </div>
-  </header>
+<div id="fit">
+  <div id="stage">
+    <div class="shafts"></div>
+    <div id="table">
+      <div class="topbar">
+        <span class="chip gold" id="campaignChip">THE DESCENT · DUEL 1/8</span>
+        <span id="relicChips"></span>
+        <span id="roundBadge">ROUND 1</span>
+        <span id="rivalBacks"></span>
+        <span class="chip" id="muteBtn" title="Mute (M)">SOUND ON</span>
+      </div>
 
-  <!-- banker side -->
-  <section id="banker-zone">
-    <div class="zone-head"><span class="zone-name">THE BANKER</span><span class="zone-note" id="banker-note">he plays to land on 7</span></div>
-    <div class="piles">
-      <div class="pile" id="bank-pile-cut">
-        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="bolt-chip hidden" id="bank-bolt-cut">BOLT IN PLAY</span><span class="pile-total" id="bank-total-cut">0</span></div>
-        <div class="pile-cards" id="bank-cards-cut"></div>
-      </div>
-      <div class="pile" id="bank-pile-set">
-        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="bolt-chip hidden" id="bank-bolt-set">BOLT IN PLAY</span><span class="pile-total" id="bank-total-set">0</span></div>
-        <div class="pile-cards" id="bank-cards-set"></div>
-      </div>
-      <div class="side-stack">
-        <div class="mini-label" id="bank-hand-label">BANKER HAND · 5 HIDDEN</div>
-        <div class="backs" id="bank-backs"></div>
-        <div class="mini-label" style="margin-top:8px">HIS DISCARD SHOWS</div>
-        <div class="discard-slot" id="bank-discard"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- middle: stack tray + message -->
-  <section id="midline">
-    <div id="stack-tray">
-      <div class="tray-label">YOUR DECK</div>
-      <div class="tray-row">
-        <div class="tray-cards" id="tray-cards"></div>
-        <div class="tray-text">
-          <div class="tray-word">STACK</div>
-          <div class="tray-hint" id="tray-hint">Reorder the top two cards. Once a round.</div>
+      <div class="leftcol">
+        <div class="portrait-row">
+          <div class="portrait" id="rivalPortrait"></div>
+          <div class="nameplate">
+            <div class="nm" id="rivalName">Captain Morrow</div>
+            <div class="tt" id="rivalTitle">the Angler Queen</div>
+            <span class="style-chip" id="rivalStyle">OPEN BOOK</span>
+          </div>
+        </div>
+        <div class="lifeblock rival">
+          <div class="lab">RIVAL LIFE</div>
+          <div class="lifenum"><span class="big" id="rivalLifeNum">30</span><span class="of" id="rivalLifeOf">/ 30</span></div>
+          <div class="lifebar"><div id="rivalLifeBar" style="width:100%"></div></div>
+        </div>
+        <div class="stacks">
+          <div class="stack"><div class="n" id="deckCount">12</div><div class="l">YOUR DECK</div></div>
+          <div class="stack"><div class="n" id="discardCount">0</div><div class="l">DISCARD</div></div>
         </div>
       </div>
-    </div>
-    <div id="message" role="status">Your move.</div>
-    <div id="score-panel"><span class="score-label">SCORE</span><span id="score-line">YOU 0 · BANKER 0</span></div>
-    <div id="turn-lamp"><span id="turn-who">YOUR TURN</span></div>
-  </section>
 
-  <!-- player side -->
-  <section id="player-zone">
-    <div class="piles">
-      <div class="pile" id="you-pile-cut">
-        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="bolt-chip hidden" id="you-bolt-cut">BOLT IN PLAY</span><span class="pile-total" id="you-total-cut">0</span><span class="pile-need" id="you-need-cut"></span></div>
-        <div class="pile-cards" id="you-cards-cut"></div>
+      <div class="youlife-wrap">
+        <div class="lifeblock you" style="margin-top:0">
+          <div class="lab">YOUR LIFE</div>
+          <div class="lifenum"><span class="big" id="yourLifeNum">30</span><span class="of" id="yourLifeOf">/ 30</span></div>
+          <div class="lifebar"><div id="yourLifeBar" style="width:100%"></div></div>
+          <div class="shieldnote" id="shieldNote"></div>
+        </div>
       </div>
-      <div class="pile" id="you-pile-set">
-        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="bolt-chip hidden" id="you-bolt-set">BOLT IN PLAY</span><span class="pile-total" id="you-total-set">0</span><span class="pile-need" id="you-need-set"></span></div>
-        <div class="pile-cards" id="you-cards-set"></div>
-      </div>
-      <div class="side-stack">
-        <div class="mini-label">YOUR DISCARD SHOWS</div>
-        <div class="discard-slot" id="you-discard"></div>
-        <div class="mini-label" style="margin-top:8px">DECK <span id="deck-count">17</span> · STACK <span id="stack-left">1/1</span></div>
-      </div>
-    </div>
-    <div id="hand-row">
-      <div id="hand"></div>
-      <div id="actions">
-        <button id="btn-stack" class="act act-stack">STACK <kbd>S</kbd></button>
-        <button id="btn-play" class="act act-play" disabled>PLAY <kbd>⏎</kbd></button>
-        <button id="btn-discard" class="act act-discard" disabled>DISCARD</button>
-        <div class="act-hint" id="act-hint">Pick a card, then a pile. Keys 1–5 pick, C / T choose pile.</div>
-      </div>
-    </div>
-  </section>
 
-  <!-- overlays -->
-  <div id="overlay-title" class="overlay">
-    <div class="title-card">
-      <div class="title-seven">7</div>
-      <h1>ONE BEAT AHEAD</h1>
-      <div class="title-suits"><span class="s-spade">♠</span><span class="s-heart">♥</span><span class="s-diamond">◆</span><span class="s-club">♣</span></div>
-      <p class="tagline">You don't win with the biggest card.<br>You win by stacking your deck — then being right.</p>
-      <div class="howto">
-        <div><b>STACK</b> — once a round, reorder the top two cards of your deck.</div>
-        <div><b>PLAY</b> — lay a card on CUT ♠◆ or SET ♥♣. On-suit counts full, off-suit counts half.</div>
-        <div><b>LAND ON 7</b> — a BOLT adds a +1 token to your lower pile; exactly 7 with a Bolt in play is a <b>BIG SEVEN</b> and takes the round. First to <b>3 round wins</b> takes the match.</div>
+      <div class="lanes" id="lanes"></div>
+
+      <div class="coach" id="coachLine"><b>Coach:</b> Read the intent, then place your cards.</div>
+
+      <div class="tide-row">
+        <div class="tidebox">
+          <span class="lab">TIDE</span><span class="num" id="tideNum">6/6</span>
+          <span class="pips" id="tidePips"></span>
+        </div>
+        <div class="tideread" id="tideRead"><span class="lab">TIDE READ</span><span id="tideReadText">Place cards to preview the clash.</span></div>
       </div>
-      <button id="btn-start" class="big-btn">PLAY</button>
-      <div class="title-foot">keyboard &amp; mouse · 1–5 pick a card · S stacks · C / T pick a pile · ⏎ plays</div>
+
+      <div class="hand" id="hand"></div>
+
+      <div class="rightrail">
+        <div class="panel">
+          <h3 id="intentTitle">INTENT — OPEN BOOK</h3>
+          <div id="intentRows"></div>
+          <div class="intent-note" id="intentNote"></div>
+        </div>
+        <div class="panel">
+          <h3>COUNTER WHEEL</h3>
+          <div class="wheelwrap">
+            <div class="wheel" id="wheel"></div>
+            <div class="wheel-legend" id="wheelLegend">FANG ▲ beats KELP ≋<br>KELP ≋ beats LURE ✦<br>LURE ✦ beats FANG ▲<br>Counter = +2 POWER</div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>COMBOS</h3>
+          <div id="comboList"></div>
+        </div>
+        <button class="bigbtn" id="revealBtn" disabled>PLACE A CARD</button>
+        <div class="btnrow">
+          <button class="chipbtn" id="undoBtn">UNDO (U)</button>
+          <button class="chipbtn" id="hintBtn">HINT (H)</button>
+        </div>
+        <div class="keyhints">1–5 pick card · Q/W/E place lane · Space reveal · U undo · H hint · M mute</div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+
+    <!-- TITLE -->
+    <div class="overlay" id="titleOverlay">
+      <div class="scrim"></div>
+      <div class="crest" id="crestArt"></div>
+      <div class="wordmark"><span class="brine">BRINE</span><span class="crown">CROWN</span></div>
+      <div class="coral-rule"></div>
+      <div class="subtitle">A three-lane duel beneath the waves</div>
+      <div class="medallions" id="titleMedallions"></div>
+      <button class="bigbtn goldbtn" id="beginBtn">BEGIN THE DESCENT</button>
+      <button class="bigbtn ghostbtn" id="howBtn">HOW TO PLAY</button>
+    </div>
+
+    <!-- RULES -->
+    <div class="overlay" id="rulesOverlay">
+      <div class="scrim"></div>
+      <div class="rules-box">
+        <h2>How to play BRINECROWN</h2>
+        <p>Each round you have <b>6 Tide</b> and a hand of 5. Place <b>at most 1 card per lane</b> — SURFACE, REEF, TRENCH. The rival's <b>INTENT</b> panel shows its plan before you place. Press <b>REVEAL</b>: lanes resolve left to right, higher <b>POWER</b> wins the lane and deals the difference as damage. Ties deal nothing.</p>
+        <p style="margin-top:8px"><b>Counter wheel:</b> FANG ▲ beats KELP ≋ beats LURE ✦ beats FANG. Countering adds <b>+2 POWER</b>. <b>Combos:</b> PINCER (same suit in 2+ lanes, +1 each), SCHOOL (3 different suits, +1 each), TIDE SWEEP (win all 3 lanes, +4 damage), LUCKY DIP (win a lane with a 1-cost card, draw 1).</p>
+        <p style="margin-top:8px">Win 8 duels down <b>THE DESCENT</b>. After each win, choose a relic. Keys: <b>1–5</b> pick, <b>Q/W/E</b> place, <b>Space</b> reveal, <b>U</b> undo, <b>H</b> hint, <b>M</b> mute. The <b>TIDE READ</b> previews your damage live — watch for LETHAL.</p>
+      </div>
+      <button class="bigbtn goldbtn" id="rulesCloseBtn">BACK TO THE COURT</button>
+    </div>
+
+    <!-- WIN / RELIC -->
+    <div class="overlay" id="winOverlay">
+      <div class="scrim"></div>
+      <div class="ribbon gold" id="winRibbon">TIDE SWEEP — DUEL WON</div>
+      <div class="caption" id="winCaption">Captain Morrow yields the Sunken Stair.</div>
+      <div class="subcap" id="winSub"></div>
+      <div class="choose-lab" id="chooseLab">CHOOSE A RELIC</div>
+      <div class="relic-row" id="relicRow"></div>
+      <button class="bigbtn goldbtn" id="descendBtn">DESCEND</button>
+    </div>
+
+    <!-- CAMPAIGN WIN -->
+    <div class="overlay" id="crownOverlay">
+      <div class="scrim"></div>
+      <div class="crest" id="crownCrest"></div>
+      <div class="ribbon gold">THE BRINECROWN IS YOURS</div>
+      <div class="caption">The Undertow stills. The Drowned Court bows.</div>
+      <div class="subcap" id="crownSub"></div>
+      <button class="bigbtn goldbtn" id="crownAgainBtn">DIVE AGAIN</button>
+      <button class="bigbtn ghostbtn" id="crownTitleBtn">TITLE</button>
+    </div>
+
+    <!-- LOSS -->
+    <div class="overlay" id="lossOverlay">
+      <div class="scrim"></div>
+      <div class="ribbon coral">THE TIDE TAKES YOU</div>
+      <div class="bigcard-wrap" id="lossCardWrap"></div>
+      <div class="subcap" id="lossSub"></div>
+      <div class="tipbox" id="lossTip"></div>
+      <button class="bigbtn goldbtn" id="diveAgainBtn">DIVE AGAIN</button>
+      <button class="bigbtn ghostbtn" id="lossTitleBtn">TITLE</button>
     </div>
   </div>
-
-  <div id="overlay-stack" class="overlay hidden">
-    <div class="stack-card">
-      <h2>STACK YOUR DECK</h2>
-      <p>These are the top two cards of your deck. Keep the order, or swap them — the left card is drawn first.</p>
-      <div class="stack-pair" id="stack-pair"></div>
-      <div class="stack-btns">
-        <button id="btn-keep" class="big-btn">KEEP ORDER</button>
-        <button id="btn-swap" class="big-btn alt">SWAP THEM</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="overlay-end" class="overlay hidden">
-    <div class="end-card">
-      <div id="end-stamp">BIG SEVEN</div>
-      <div id="end-line">YOU 7 · BANKER 6</div>
-      <div id="end-sub">WON ROUND 3</div>
-      <div id="end-match">MATCH: YOU 3 — 1 BANKER</div>
-      <div class="end-btns">
-        <button id="btn-next" class="big-btn">NEXT ROUND</button>
-        <button id="btn-lifeline" class="big-btn alt hidden">USE LIFELINE — REPLAY ROUND</button>
-        <button id="btn-again" class="big-btn hidden">PLAY AGAIN</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="dimmer" class="hidden"></div>
 </div>
-<script src="js/deck.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/ai.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/shots.js"></script>
 </body>

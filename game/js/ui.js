@@ -1,370 +1,707 @@
-// One Beat Ahead — rendering and input.
-//
-// The whole table re-renders from the single state object after every
-// action, so what the screenshots show is always what the rules computed.
-// Mouse: click a hand card, click a pile, PLAY; then click a card to
-// discard. Keyboard: 1-5 pick a card, C/T choose the pile, Enter plays
-// (and confirms a discard), S opens the Stack, Esc closes it.
+// BRINECROWN UI: campaign state, rendering, input, sound.
+(function () {
+  'use strict';
+  var D = window.BrineData, E = window.BrineEngine;
+  var $ = function (id) { return document.getElementById(id); };
+  var uidSeq = 1;
 
-'use strict';
-
-const $ = (id) => document.getElementById(id);
-const GLYPH = { spade: '♠', diamond: '◆', heart: '♥', club: '♣' };
-
-let state = newMatch(20261218);
-let rand = mulberry32(987654321);
-let discardMode = false;
-
-function pipsInto(el, n) {
-  el.innerHTML = '';
-  for (let i = 0; i < TARGET; i += 1) {
-    const pip = document.createElement('i');
-    if (i < n) pip.className = 'on';
-    el.appendChild(pip);
+  function inst(id) {
+    var c = D.CARDS[id];
+    return { uid: uidSeq++, id: c.id, name: c.name, suit: c.suit, cost: c.cost, value: c.value, fx: c.fx, motif: c.motif };
   }
-}
+  function rng() { return Math.random(); }
 
-function cardEl(card, opts) {
-  const o = opts || {};
-  const el = document.createElement('div');
-  el.className = 'card s-' + card.suit +
-    (card.kind !== 'plain' ? ' tool' : '') +
-    (card.kind === 'raw' ? ' raw' : '') +
-    (o.small ? ' small' : '') +
-    (o.off ? ' off' : '') +
-    (o.landed ? ' landed' : '');
-  const pips = card.kind === 'raw' ? '✶' : GLYPH[card.suit].repeat(Math.min(card.value, 6));
-  el.innerHTML =
-    '<div class="corner"><div class="val">' + card.value + '</div>' +
-    '<div class="suit">' + GLYPH[card.suit] + '</div></div>' +
-    (card.kind === 'raw' ? '<div class="badge">WILD</div>' : '') +
-    (card.kind === 'bolt' ? '<div class="badge">+1</div>' : '') +
-    '<div class="face">' + pips.split('').map((g) => '<span>' + g + '</span>').join('') + '</div>' +
-    (o.eff !== undefined ? '<div class="eff">=' + o.eff + '</div>' : '') +
-    '<div class="cname">' + cardLabel(card) + '</div>';
-  el.dataset.cardId = card.id;
-  return el;
-}
+  var S = {
+    screen: 'title', // title | play
+    duelIdx: 0, relics: {}, round: 1,
+    captain: D.CAPTAINS.morrow, place: '',
+    yourLife: 30, rivalLife: 30, yourMax: 30, rivalMax: 30, shield: 0,
+    tide: 6, hand: [], deck: [], discard: [],
+    rivalHand: [], rivalDeck: [], rivalDiscard: [],
+    placements: [null, null, null], rivalPlacements: [null, null, null],
+    snapshots: [], selected: -1, phase: 'place', // place | resolved
+    lastResult: null, lastSuits: [], muted: false,
+    coach: '', tideReadOverride: null, shotLanes: null, revealLive: false,
+    relicChoices: [], relicPicked: null, killing: null, sweepWin: false
+  };
 
-function backEl(small) {
-  const el = document.createElement('div');
-  el.className = 'card back' + (small ? ' mini-back' : ' small');
-  el.innerHTML = '<div class="bignum">◆</div><div class="backword">ONE BEAT AHEAD</div>';
-  return el;
-}
-
-function renderPile(player, pile, prefix) {
-  const totals = pileTotals(player);
-  const totalEl = $(prefix + '-total-' + pile);
-  totalEl.textContent = totals[pile];
-  totalEl.className = 'pile-total' + (totals[pile] === TARGET ? ' seven' : '');
-  const box = $(prefix + '-pile-' + pile);
-  box.classList.toggle('bust', totals[pile] > TARGET);
-  const wrap = $(prefix + '-cards-' + pile);
-  wrap.innerHTML = '';
-  const bolt = hasBoltInPlay(player);
-  player.piles[pile].forEach((card, i) => {
-    const eff = effectiveValue(card, pile, bolt);
-    wrap.appendChild(cardEl(card, {
-      small: true,
-      off: !isOnSuit(card, pile),
-      eff: eff !== card.value ? eff : undefined,
-      landed: i === player.piles[pile].length - 1,
-    }));
-  });
-  for (let t = 0; t < player.tokens[pile]; t += 1) {
-    const tok = document.createElement('div');
-    tok.className = 'card small tool';
-    tok.innerHTML = '<div class="corner"><div class="val">+1</div></div><div class="cname">BOLT TOKEN</div>';
-    wrap.appendChild(tok);
+  // ---------- sound ----------
+  var actx = null;
+  function blip(freq, dur, type) {
+    if (S.muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + (dur || 0.12));
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + (dur || 0.12));
+    } catch (e) { /* guarded: no audio, no crash */ }
   }
-  return totals;
-}
-
-function needText(total) {
-  if (total === TARGET) return '— on 7!';
-  if (total < TARGET) return '— needs ' + (TARGET - total);
-  return '— over by ' + (total - TARGET);
-}
-
-function render() {
-  $('wins-you').textContent = state.wins.you;
-  $('wins-bank').textContent = state.wins.bank;
-  $('round-no').textContent = state.round;
-  $('round-tab').classList.toggle('tense', state.round >= 3);
-
-  const bankTotals = renderPile(state.bank, 'cut', 'bank');
-  renderPile(state.bank, 'set', 'bank');
-  const youTotals = renderPile(state.you, 'cut', 'you');
-  renderPile(state.you, 'set', 'you');
-  $('you-need-cut').textContent = needText(youTotals.cut);
-  $('you-need-set').textContent = needText(youTotals.set);
-
-  const youScore = roundScore(state.you).score;
-  const bankScore = roundScore(state.bank).score;
-  pipsInto($('target-pips'), youScore); // the pips fill as your score climbs to 7
-  $('you-pile-cut').classList.toggle('leading', youTotals.cut >= youTotals.set && youTotals.cut > 0);
-  $('you-pile-set').classList.toggle('leading', youTotals.set > youTotals.cut);
-  $('bank-pile-cut').classList.toggle('leading', bankTotals.cut >= bankTotals.set && bankTotals.cut > 0);
-  $('bank-pile-set').classList.toggle('leading', bankTotals.set > bankTotals.cut);
-
-  const backs = $('bank-backs');
-  backs.innerHTML = '';
-  state.bank.hand.forEach(() => backs.appendChild(backEl(true)));
-  $('bank-hand-label').textContent = 'BANKER HAND · ' + state.bank.hand.length + ' HIDDEN';
-  const bd = $('bank-discard');
-  bd.innerHTML = '';
-  if (state.bank.discardTop) bd.appendChild(cardEl(state.bank.discardTop, { small: true }));
-  const yd = $('you-discard');
-  yd.innerHTML = '';
-  if (state.you.discardTop) yd.appendChild(cardEl(state.you.discardTop, { small: true }));
-
-  // Stack tray: one face-down card stands for your deck; the two cards
-  // you may reorder only turn face-up inside the Stack dialog.
-  const tray = $('tray-cards');
-  tray.innerHTML = '';
-  if (state.you.deck.length > 0) tray.appendChild(backEl(false));
-  $('deck-count').textContent = state.you.deck.length;
-  $('stack-left').textContent = state.you.stackUsed ? '0/1' : '1/1';
-  $('tray-hint').textContent = state.you.stackUsed
-    ? 'Stack spent for this round.'
-    : 'Reorder the top two cards. Once a round.';
-
-  $('score-line').textContent = 'YOU ' + youScore + ' · BANKER ' + bankScore;
-  const boltOn = (player, pile) => player.piles[pile].some((c) => c.kind === 'bolt');
-  $('you-bolt-cut').classList.toggle('hidden', !boltOn(state.you, 'cut'));
-  $('you-bolt-set').classList.toggle('hidden', !boltOn(state.you, 'set'));
-  $('bank-bolt-cut').classList.toggle('hidden', !boltOn(state.bank, 'cut'));
-  $('bank-bolt-set').classList.toggle('hidden', !boltOn(state.bank, 'set'));
-
-  const hand = $('hand');
-  hand.innerHTML = '';
-  state.you.hand.forEach((card) => {
-    const el = cardEl(card, {});
-    if (state.picked === card.id) el.classList.add('picked');
-    el.addEventListener('click', () => pickCard(card.id));
-    hand.appendChild(el);
-  });
-
-  const myTurn = state.phase === 'play' && state.turn === 'you';
-  $('btn-stack').disabled = !myTurn || discardMode || state.you.stackUsed || state.you.deck.length < 2;
-  $('btn-play').disabled = !myTurn || discardMode || !state.picked || !state.chosenPile;
-  $('btn-discard').disabled = !myTurn || !discardMode || !state.picked;
-  $('btn-discard').textContent = discardMode ? 'DISCARD PICKED' : 'DISCARD';
-  $('act-hint').textContent = discardMode
-    ? 'Pick a card to discard — the Banker sees it. Bluff with it.'
-    : 'Keys 1–5 pick · C / T pile · ⏎ play · S stack';
-  $('you-pile-cut').classList.toggle('pickable', myTurn && !discardMode && !!state.picked);
-  $('you-pile-set').classList.toggle('pickable', myTurn && !discardMode && !!state.picked);
-  $('you-pile-cut').classList.toggle('chosen', state.chosenPile === 'cut');
-  $('you-pile-set').classList.toggle('chosen', state.chosenPile === 'set');
-
-  const lamp = $('turn-lamp');
-  if (state.phase === 'play') {
-    $('turn-who').textContent = state.turn === 'you' ? 'YOUR TURN' : 'BANKER THINKS…';
-    lamp.classList.toggle('bank', state.turn !== 'you');
-  } else if (state.phase === 'matchEnd') {
-    $('turn-who').textContent = 'MATCH OVER';
-    lamp.classList.remove('bank');
-  } else if (state.phase === 'roundEnd') {
-    $('turn-who').textContent = 'ROUND OVER';
-    lamp.classList.remove('bank');
-  } else {
-    $('turn-who').textContent = 'ROUND ' + state.round;
-    lamp.classList.remove('bank');
+  function sfx(name) {
+    if (name === 'place') blip(520, 0.09, 'triangle');
+    else if (name === 'reveal') { blip(330, 0.14, 'triangle'); setTimeout(function () { blip(660, 0.16, 'triangle'); }, 90); }
+    else if (name === 'win') { [523, 659, 784].forEach(function (f, i) { setTimeout(function () { blip(f, 0.18, 'triangle'); }, i * 110); }); }
+    else if (name === 'loss') { [392, 311, 233].forEach(function (f, i) { setTimeout(function () { blip(f, 0.2, 'sine'); }, i * 130); }); }
+    else if (name === 'pick') blip(440, 0.06, 'sine');
   }
-  $('dimmer').classList.toggle('hidden', !(state.phase === 'play' && state.turn === 'bank'));
-  const terminal = state.phase === 'roundEnd' || state.phase === 'matchEnd';
-  const covered = terminal || state.phase === 'title';
-  $('message').style.visibility = covered ? 'hidden' : 'visible';
-  $('score-panel').style.visibility = covered ? 'hidden' : 'visible';
-  if (terminal) { $('you-need-cut').textContent = ''; $('you-need-set').textContent = ''; }
-  if (state.message) $('message').innerHTML = state.message;
 
-  $('overlay-title').classList.toggle('hidden', state.phase !== 'title');
-  $('overlay-stack').classList.toggle('hidden', state.phase !== 'stack');
-  $('overlay-end').classList.toggle('hidden', !(state.phase === 'roundEnd' || state.phase === 'matchEnd'));
-  if (state.phase === 'stack') renderStackPair();
-  if ((state.phase === 'roundEnd' || state.phase === 'matchEnd') && state.lastResult) renderEnd();
-}
-
-function renderStackPair() {
-  const pair = $('stack-pair');
-  pair.innerHTML = '';
-  stackPeek(state.you).forEach((card) => pair.appendChild(cardEl(card, {})));
-}
-
-function renderEnd() {
-  const r = state.lastResult;
-  const stamp = $('end-stamp');
-  const youWon = r.winner === 'you';
-  const tied = r.youScore === r.bankScore && !r.bigSeven;
-  stamp.textContent = r.matchDone
-    ? (youWon ? 'MATCH WON' : 'MATCH LOST')
-    : (r.bigSeven
-      ? (r.bigSevenWho === 'you' ? 'BIG SEVEN' : 'HIS BIG SEVEN')
-      : (tied ? 'TIED' : (youWon ? 'ROUND WON' : 'SHORT')));
-  stamp.classList.toggle('lose', !youWon);
-  $('end-line').textContent = 'YOU ' + r.youScore + ' · BANKER ' + r.bankScore;
-  $('end-sub').textContent = r.matchDone
-    ? (r.bigSeven
-      ? (youWon ? 'A BIG SEVEN — THE MATCH IS YOURS' : 'HIS BIG SEVEN — THE BANKER TAKES THE MATCH')
-      : (youWon ? 'THE MATCH IS YOURS' : 'THE BANKER TAKES THE MATCH'))
-    : ((youWon ? 'WON' : 'LOST') + ' ROUND ' + r.round +
-      (r.bigSeven ? ' — ' + (r.bigSevenWho === 'you' ? 'your' : 'his') + ' Big Seven' : '') +
-      (tied ? ' — ties go to ' + (r.round <= 2 ? 'the Banker' : 'you') + ' in round ' + r.round : ''));
-  $('end-match').textContent = 'MATCH: YOU ' + state.wins.you + ' — ' + state.wins.bank + ' BANKER';
-  $('btn-next').classList.toggle('hidden', r.matchDone);
-  $('btn-again').classList.toggle('hidden', !r.matchDone);
-  $('btn-again').classList.toggle('danger', !youWon);
-  $('btn-lifeline').classList.toggle('hidden', r.matchDone || youWon || !state.lifeline);
-}
-
-// --- flow -----------------------------------------------------------------
-
-function say(html) { state.message = html; }
-
-function startMatch(seed) {
-  state = newMatch(seed);
-  rand = mulberry32(seed ^ 0x9E3779B9);
-  startRound(state, seed);
-  beginTurn(state, state.turn);
-  say(state.turn === 'you'
-    ? 'Round 1. Stack your deck, then play toward <b>7</b>.'
-    : 'The Banker leads round 1.');
-  render();
-  if (state.turn === 'bank') setTimeout(bankerStep, 700);
-}
-
-function pickCard(cardId) {
-  if (state.phase !== 'play' || state.turn !== 'you') return;
-  state.picked = state.picked === cardId ? null : cardId;
-  render();
-}
-
-function choosePile(pile) {
-  if (state.phase !== 'play' || state.turn !== 'you' || discardMode) return;
-  state.chosenPile = pile;
-  render();
-}
-
-function doPlay() {
-  if (!state.picked || !state.chosenPile) return;
-  const card = playCard(state, 'you', state.picked, state.chosenPile);
-  state.picked = null;
-  const pile = state.chosenPile;
-  state.chosenPile = null;
-  if (card) {
-    const totals = pileTotals(state.you);
-    say('You play <b>' + cardLabel(card) + ' ' + card.value + '</b> on ' + pile.toUpperCase() +
-      ' — that pile now reads <b>' + totals[pile] + '</b>. Now discard one.');
+  // ---------- deck helpers ----------
+  function drawCards(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (S.deck.length === 0) {
+        if (S.discard.length === 0) break;
+        S.deck = E.shuffled(S.discard, rng); S.discard = [];
+      }
+      out.push(S.deck.pop());
+    }
+    return out;
   }
-  discardMode = state.you.hand.length > 0;
-  if (!discardMode) endPlayerTurn();
-  render();
-}
-
-function doDiscard() {
-  if (!discardMode || !state.picked) return;
-  const card = discardCard(state, 'you', state.picked);
-  state.picked = null;
-  discardMode = false;
-  if (card) say('You show the Banker a <b>' + card.value + '</b>. He is deciding what it means.');
-  render();
-  endPlayerTurn();
-}
-
-function endPlayerTurn() {
-  if (roundOver(state)) { finishRound(); return; }
-  state.turn = 'bank';
-  render();
-  setTimeout(bankerStep, 750);
-}
-
-function bankerStep() {
-  if (state.phase !== 'play') return;
-  const note = bankerTurn(state, rand);
-  say(note);
-  if (roundOver(state)) { finishRound(); return; }
-  state.turn = 'you';
-  beginTurn(state, 'you');
-  say(note + ' Your move — you need <b>' + Math.max(0, TARGET - roundScore(state.you).score) + '</b> more.');
-  render();
-}
-
-function finishRound() {
-  const r = settleRound(state);
-  say(r.winner === 'you' ? 'The round is yours.' : 'The Banker takes the round.');
-  render();
-}
-
-function nextRound() {
-  state.round += 1;
-  startRound(state, state.seed + state.round * 7919);
-  beginTurn(state, state.turn);
-  say('Round ' + state.round + '. ' + (state.turn === 'you' ? 'You lead.' : 'The Banker leads.'));
-  render();
-  if (state.turn === 'bank') setTimeout(bankerStep, 700);
-}
-
-function useLifeline() {
-  if (!state.lifeline || !state.lastResult) return;
-  state.lifeline = false;
-  state.wins.bank -= 1; // the lost round is struck from the book
-  startRound(state, state.seed + 424243 + state.round * 104729);
-  beginTurn(state, state.turn);
-  say('Lifeline spent. Round ' + state.round + ' again, fresh hands.');
-  render();
-  if (state.turn === 'bank') setTimeout(bankerStep, 700);
-}
-
-function openStack() {
-  if (state.phase !== 'play' || state.turn !== 'you' || state.you.stackUsed) return;
-  state.phase = 'stack';
-  render();
-}
-
-function closeStack(swap) {
-  if (state.phase !== 'stack') return;
-  const before = state.you.hand.length;
-  applyStack(state.you, swap);
-  state.phase = 'play';
-  $('tray-cards').classList.add('slid');
-  say(state.you.hand.length > before
-    ? 'Your Steward walks back into your hand. Now play.'
-    : (swap ? 'Swapped. The card you wanted comes first now.' : 'Order kept. Play when ready.'));
-  render();
-}
-
-// --- wiring ---------------------------------------------------------------
-
-$('btn-start').addEventListener('click', () => startMatch(20261218));
-$('btn-stack').addEventListener('click', openStack);
-$('btn-play').addEventListener('click', doPlay);
-$('btn-discard').addEventListener('click', doDiscard);
-$('btn-keep').addEventListener('click', () => closeStack(false));
-$('btn-swap').addEventListener('click', () => closeStack(true));
-$('btn-next').addEventListener('click', nextRound);
-$('btn-again').addEventListener('click', () => startMatch(20261218 + Math.floor(Math.random() * 100000)));
-$('btn-lifeline').addEventListener('click', useLifeline);
-$('you-pile-cut').addEventListener('click', () => choosePile('cut'));
-$('you-pile-set').addEventListener('click', () => choosePile('set'));
-
-document.addEventListener('keydown', (ev) => {
-  if (state.phase === 'title' && (ev.key === 'Enter' || ev.key === ' ')) { startMatch(20261218); return; }
-  if (state.phase === 'stack') {
-    if (ev.key === 'Escape') { state.phase = 'play'; render(); }
-    if (ev.key === 's' || ev.key === 'S') closeStack(true);
-    if (ev.key === 'Enter') closeStack(false);
-    return;
+  function rivalDraw(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (S.rivalDeck.length === 0) {
+        if (S.rivalDiscard.length === 0) break;
+        S.rivalDeck = E.shuffled(S.rivalDiscard, rng); S.rivalDiscard = [];
+      }
+      out.push(S.rivalDeck.pop());
+    }
+    return out;
   }
-  if (state.phase !== 'play' || state.turn !== 'you') return;
-  const n = parseInt(ev.key, 10);
-  if (n >= 1 && n <= 5 && state.you.hand[n - 1]) pickCard(state.you.hand[n - 1].id);
-  else if (ev.key === 'c' || ev.key === 'C') choosePile('cut');
-  else if (ev.key === 't' || ev.key === 'T') choosePile('set');
-  else if (ev.key === 's' || ev.key === 'S') openStack();
-  else if (ev.key === 'Enter') { if (discardMode) doDiscard(); else doPlay(); }
-});
+  function handTarget() { return S.relics.compass ? 6 : 5; }
 
-render();
+  // ---------- campaign / duel flow ----------
+  function startCampaign() {
+    S.duelIdx = 0; S.relics = {}; S.shotLanes = null; S.tideReadOverride = null; S.revealLive = false;
+    startDuel(0);
+  }
+  function startDuel(idx) {
+    var duel = D.CAMPAIGN[idx];
+    S.duelIdx = idx;
+    S.captain = D.CAPTAINS[duel.captain];
+    S.place = duel.place;
+    S.yourMax = 30 + (S.relics.charm ? 4 : 0);
+    S.yourLife = S.yourMax;
+    S.rivalMax = S.captain.life + duel.lifeBonus;
+    S.rivalLife = S.rivalMax;
+    S.shield = S.relics.plate ? 2 : 0;
+    S.deck = E.shuffled(D.STARTER.map(inst), rng);
+    S.discard = []; S.hand = [];
+    S.rivalDeck = E.shuffled(D.RIVAL_DECKS[duel.deck].map(inst), rng);
+    S.rivalDiscard = []; S.rivalHand = [];
+    S.round = 1; S.lastSuits = []; S.sweepWin = false; S.killing = null;
+    S.screen = 'play';
+    hideOverlays();
+    $('table').className = '';
+    startRound();
+  }
+  function startRound() {
+    S.tide = 6;
+    S.placements = [null, null, null];
+    S.snapshots = []; S.selected = -1;
+    S.phase = 'place'; S.lastResult = null;
+    while (S.hand.length < handTarget()) {
+      var d = drawCards(1);
+      if (!d.length) break;
+      S.hand.push(d[0]);
+    }
+    while (S.rivalHand.length < (S.captain.handSize || 5)) {
+      var rd = rivalDraw(1);
+      if (!rd.length) break;
+      S.rivalHand.push(rd[0]);
+    }
+    var oppModel = {
+      exact: S.captain.id === 'morrow',
+      rivalSweep: S.captain.sweep || 4,
+      sampleHand: function () {
+        var pool = E.shuffled(D.STARTER, rng);
+        return pool.slice(0, 5).map(inst);
+      }
+    };
+    var placement = E.aiPlacements(S.rivalHand, S.captain.maxCards, 6, S.lastSuits, rng, oppModel);
+    S.rivalPlacements = E.placementCards(S.rivalHand, placement);
+    S.coach = '<b>Coach:</b> Read the intent, then place your cards.';
+    render();
+  }
+
+  function rivalKnown() {
+    var lens = !!S.relics.lens;
+    return S.rivalPlacements.map(function (c) {
+      if (!c) return null;
+      if (S.captain.id === 'morrow' || lens) return { card: c, suit: c.suit };
+      return { suit: c.suit };
+    });
+  }
+  function engineOpts() {
+    return { relics: S.relics, rivalSweep: S.captain.sweep || 4 };
+  }
+
+  // ---------- placement ----------
+  function placeCard(handIdx, lane) {
+    if (S.phase !== 'place' || S.screen !== 'play') return false;
+    var card = S.hand[handIdx];
+    if (!card || S.placements[lane]) return false;
+    if (card.cost > S.tide) { S.coach = '<b>Coach:</b> Not enough Tide for ' + card.name + '.'; render(); return false; }
+    S.snapshots.push({ tide: S.tide, lane: lane, cardUid: card.uid, drawnUid: null });
+    var placedBefore = S.placements.filter(Boolean).length;
+    S.hand.splice(handIdx, 1);
+    S.placements[lane] = card;
+    S.tide -= card.cost;
+    if (card.id === 'driftpod') S.tide += 1;
+    if (card.id === 'undertow') S.tide += 2;
+    if (card.id === 'bloom' && placedBefore === 1) S.tide += 1;
+    if (S.tide > 9) S.tide = 9;
+    if (card.id === 'spark') {
+      var d = drawCards(1);
+      if (d.length) { S.hand.push(d[0]); S.snapshots[S.snapshots.length - 1].drawnUid = d[0].uid; }
+    }
+    S.selected = -1;
+    sfx('place');
+    updateCoachAfterPlace();
+    render();
+    return true;
+  }
+  function undo() {
+    if (S.phase !== 'place' || !S.snapshots.length) return;
+    var snap = S.snapshots.pop();
+    var card = S.placements[snap.lane];
+    S.placements[snap.lane] = null;
+    if (card) S.hand.push(card);
+    if (snap.drawnUid) {
+      var i = S.hand.findIndex(function (c) { return c.uid === snap.drawnUid; });
+      if (i >= 0) S.deck.push(S.hand.splice(i, 1)[0]);
+    }
+    S.tide = snap.tide;
+    sfx('pick');
+    render();
+  }
+  function clearPlacements() { while (S.snapshots.length) undoSilent(); }
+  function undoSilent() {
+    var snap = S.snapshots.pop();
+    var card = S.placements[snap.lane];
+    S.placements[snap.lane] = null;
+    if (card) S.hand.push(card);
+    if (snap.drawnUid) {
+      var i = S.hand.findIndex(function (c) { return c.uid === snap.drawnUid; });
+      if (i >= 0) S.deck.push(S.hand.splice(i, 1)[0]);
+    }
+    S.tide = snap.tide;
+  }
+
+  function predicted() {
+    var known = rivalKnown();
+    var rival = known.map(function (k) {
+      if (!k) return null;
+      return k.card || { id: '__u', suit: k.suit, cost: 2, value: 4 };
+    });
+    return E.resolveRound(S.placements, rival, engineOpts());
+  }
+  function updateCoachAfterPlace() {
+    var p = predicted();
+    if (p.sweepYou) S.coach = '<b>Coach:</b> Sweep it: hold all three lanes and the duel tilts your way.';
+    else if (S.rivalLife - p.dmgToRival <= 0) S.coach = '<b>Coach:</b> That is lethal. Reveal and finish it.';
+    else if (p.dmgToRival > p.dmgToYou) S.coach = '<b>Coach:</b> Ahead on the read. Reveal when ready, or press H for the best line.';
+    else S.coach = '<b>Coach:</b> Behind on the read — try H for a better line.';
+  }
+
+  function hint() {
+    if (S.phase !== 'place' || S.screen !== 'play') return;
+    clearPlacements();
+    var best = E.bestPlacement(S.hand, rivalKnown(), 6, engineOpts());
+    if (!best.placement) { render(); return; }
+    // Apply lane by lane, resolving hand indices as cards leave the hand.
+    var picks = [];
+    best.placement.forEach(function (idx, lane) { if (idx !== null) picks.push({ uid: S.hand[idx].uid, lane: lane }); });
+    picks.forEach(function (p) {
+      var hi = S.hand.findIndex(function (c) { return c.uid === p.uid; });
+      if (hi >= 0) placeCardSilent(hi, p.lane);
+    });
+    var cards = E.placementCards(S.placements.map(function (c) { return c; }), [0, 1, 2].map(function (i) { return S.placements[i] ? i : null; }));
+    var names = [];
+    S.placements.forEach(function (c, lane) { if (c) names.push(c.name + ' \u2192 ' + D.LANES[lane]); });
+    var p2 = predicted();
+    S.coach = '<b>Hint:</b> ' + names.join(' · ') + ' — predicted ' + (p2.dmgToRival - p2.dmgToYou >= 0 ? '+' : '') + (p2.dmgToRival - p2.dmgToYou) + ' damage.' + (p2.sweepYou ? ' Sweep live.' : '');
+    sfx('pick');
+    render();
+  }
+  function placeCardSilent(handIdx, lane) {
+    var card = S.hand[handIdx];
+    if (!card || S.placements[lane] || card.cost > S.tide) return;
+    S.snapshots.push({ tide: S.tide, lane: lane, cardUid: card.uid, drawnUid: null });
+    var placedBefore = S.placements.filter(Boolean).length;
+    S.hand.splice(handIdx, 1);
+    S.placements[lane] = card;
+    S.tide -= card.cost;
+    if (card.id === 'driftpod') S.tide += 1;
+    if (card.id === 'undertow') S.tide += 2;
+    if (card.id === 'bloom' && placedBefore === 1) S.tide += 1;
+    if (S.tide > 9) S.tide = 9;
+    if (card.id === 'spark') {
+      var d = drawCards(1);
+      if (d.length) { S.hand.push(d[0]); S.snapshots[S.snapshots.length - 1].drawnUid = d[0].uid; }
+    }
+  }
+
+  // ---------- reveal ----------
+  function reveal() {
+    if (S.screen !== 'play') return;
+    if (S.phase === 'resolved') { S.round++; startRound(); return; }
+    if (!S.placements.some(Boolean)) return;
+    var res = E.resolveRound(S.placements, S.rivalPlacements, engineOpts());
+    S.lastResult = res;
+    S.phase = 'resolved';
+    S.sweepWin = res.sweepYou;
+    // damage with Barnacle Plate shield
+    var toYou = res.dmgToYou;
+    if (S.shield > 0 && toYou > 0) {
+      var absorbed = Math.min(S.shield, toYou);
+      S.shield -= absorbed; toYou -= absorbed;
+    }
+    S.rivalLife -= res.dmgToRival;
+    S.yourLife -= toYou;
+    // killing card: lane with max damage to you
+    var killLane = -1, killDmg = 0;
+    res.lanes.forEach(function (l, i) { if (l.dmgToYou > killDmg) { killDmg = l.dmgToYou; killLane = i; } });
+    if (killLane >= 0) S.killing = { card: S.rivalPlacements[killLane], dmg: killDmg, lane: killLane };
+    // draws
+    for (var i = 0; i < res.drawsYou; i++) { var d = drawCards(1); if (d.length) S.hand.push(d[0]); }
+    for (var j = 0; j < res.drawsRival; j++) { var rd = rivalDraw(1); if (rd.length) S.rivalHand.push(rd[0]); }
+    // discard placed cards
+    S.lastSuits = S.placements.filter(Boolean).map(function (c) { return c.suit; });
+    S.placements.forEach(function (c) { if (c) S.discard.push(c); });
+    S.rivalPlacements.forEach(function (c, i2) {
+      if (c) {
+        S.rivalDiscard.push(c);
+        var hi = S.rivalHand.findIndex(function (h) { return h.uid === c.uid; });
+        if (hi >= 0) S.rivalHand.splice(hi, 1);
+      }
+    });
+    sfx('reveal');
+    if (res.dmgToRival > 0 || res.dmgToYou > 0) setTimeout(function () { sfx(res.dmgToRival >= res.dmgToYou ? 'win' : 'loss'); }, 180);
+    if (S.rivalLife <= 0) { S.rivalLife = 0; setTimeout(showWin, 650); }
+    else if (S.yourLife <= 0) { S.yourLife = 0; setTimeout(showLoss, 650); }
+    else {
+      S.coach = '<b>Coach:</b> ' + (res.sweepYou ? 'TIDE SWEEP! +' + res.sweepDmgYou + ' bonus damage.' :
+        res.sweepRival ? 'Rival sweep — brace for the next round.' :
+        'Dealt ' + res.dmgToRival + ', took ' + toYou + '. Next round when ready.');
+    }
+    render();
+  }
+
+  // ---------- overlays ----------
+  function hideOverlays() {
+    ['titleOverlay', 'rulesOverlay', 'winOverlay', 'crownOverlay', 'lossOverlay'].forEach(function (id) { $(id).classList.remove('show'); });
+  }
+  function showTitle() {
+    S.screen = 'title';
+    hideOverlays();
+    $('titleOverlay').classList.add('show');
+    $('table').className = 'dim25';
+    render();
+  }
+  function showWin() {
+    sfx('win');
+    if (S.duelIdx >= 7) {
+      hideOverlays();
+      $('table').className = 'dimmed';
+      $('crownSub').textContent = 'Eight duels down. Relics carried: ' + Object.keys(S.relics).length + '. Final LIFE ' + Math.max(0, S.yourLife) + '/' + S.yourMax + '.';
+      $('crownOverlay').classList.add('show');
+      render();
+      return;
+    }
+    var unowned = D.RELICS.filter(function (r) { return !S.relics[r.id]; });
+    S.relicChoices = E.shuffled(unowned, rng).slice(0, 3);
+    S.relicPicked = null;
+    $('winRibbon').textContent = S.sweepWin ? 'TIDE SWEEP — DUEL WON' : 'DUEL WON';
+    $('winCaption').textContent = S.captain.yieldLine;
+    $('winSub').textContent = 'Your LIFE ' + Math.max(0, S.yourLife) + '/' + S.yourMax + ' · Next: ' + D.CAPTAINS[D.CAMPAIGN[S.duelIdx + 1].captain].name + ' at ' + D.CAMPAIGN[S.duelIdx + 1].place + '.';
+    $('chooseLab').textContent = S.relicChoices.length ? 'CHOOSE A RELIC' : 'THE COURT RESTS — DESCEND';
+    hideOverlays();
+    $('table').className = 'dimmed';
+    $('winOverlay').classList.add('show');
+    render();
+  }
+  function showLoss() {
+    sfx('loss');
+    var k = S.killing;
+    var wrap = $('lossCardWrap');
+    if (k && k.card) {
+      wrap.innerHTML = cardHTML(k.card, 'rival', 'lane-card bigcard', null) + '<div class="dmgstamp">' + k.dmg + ' DMG</div>';
+      $('lossSub').textContent = S.captain.name + "'s " + k.card.name + ' hit for ' + k.dmg + ' — your LIFE is gone.';
+      var counterSuit = { FANG: 'LURE', KELP: 'FANG', LURE: 'KELP' }[k.card.suit];
+      $('lossTip').textContent = 'Tip: ' + counterSuit + ' ' + D.SUITS[counterSuit].glyph + ' counters ' + k.card.suit + ' ' + D.SUITS[k.card.suit].glyph + ' — keep one in hand for the ' + D.LANES[k.lane].charAt(0) + D.LANES[k.lane].slice(1).toLowerCase() + '.';
+    } else {
+      wrap.innerHTML = '';
+      $('lossSub').textContent = S.captain.name + ' takes the duel at ' + S.place + '.';
+      $('lossTip').textContent = 'Tip: press H — the hint searches every legal placement.';
+    }
+    hideOverlays();
+    $('table').className = 'dimmed';
+    $('lossOverlay').classList.add('show');
+    render();
+  }
+
+  // ---------- card HTML ----------
+  function cardHTML(card, owner, cls, powInfo) {
+    var Sui = D.SUITS[card.suit];
+    var pow = (powInfo && cls.indexOf('bigcard') >= 0) ? '<span class="powtag">PWR ' + powInfo.power + '</span>' : '';
+    return '<div class="card ' + owner + ' ' + cls + '">' +
+      '<span class="cost">' + card.cost + '</span>' + pow +
+      '<div class="valrow"><span class="val" style="color:' + Sui.color + '">' + card.value + '</span><span class="suitg" style="color:' + Sui.color + '">' + Sui.glyph + '</span></div>' +
+      '<div class="art">' + D.motif(card.motif, Sui.color) + '</div>' +
+      '<div class="cname">' + card.name + '</div>' +
+      '<div class="fx">' + card.fx + '</div>' +
+      '<span class="owner-tag">' + (owner === 'you' ? 'YOU' : 'RIVAL') + '</span></div>';
+  }
+  function backHTML(suit) {
+    var mark = suit ? D.SUITS[suit].glyph : '?';
+    var col = suit ? D.SUITS[suit].color : '#FF5A7A';
+    return '<div class="card rival lane-card back"><span class="backmark" style="color:' + col + '">' + mark + '</span></div>';
+  }
+
+  // ---------- render ----------
+  function render() {
+    // top bar
+    var chipDuel = (S.winChipDuel !== undefined && S.winChipDuel !== null) ? S.winChipDuel : (S.duelIdx + 1);
+    $('campaignChip').textContent = 'THE DESCENT · DUEL ' + chipDuel + '/8';
+    $('roundBadge').textContent = 'ROUND ' + S.round;
+    var rc = $('relicChips'); rc.innerHTML = '';
+    D.RELICS.forEach(function (r) {
+      if (S.relics[r.id]) {
+        var s = document.createElement('span');
+        s.className = 'relic-chip'; s.textContent = r.name; s.title = r.fx;
+        rc.appendChild(s);
+      }
+    });
+    var backs = $('rivalBacks'); backs.innerHTML = '';
+    for (var b = 0; b < Math.min(6, S.rivalHand.length); b++) {
+      var bd = document.createElement('span'); bd.className = 'rback'; bd.textContent = '\u2726'; backs.appendChild(bd);
+    }
+    $('muteBtn').textContent = S.muted ? 'MUTED' : 'SOUND ON';
+
+    // left
+    $('rivalPortrait').innerHTML = D.portrait(S.captain.portrait);
+    $('rivalName').textContent = S.captain.name;
+    $('rivalTitle').textContent = S.captain.title;
+    $('rivalStyle').textContent = S.captain.style;
+    $('rivalLifeNum').textContent = Math.max(0, S.rivalLife);
+    $('rivalLifeOf').textContent = '/ ' + S.rivalMax;
+    $('rivalLifeBar').style.width = Math.max(0, S.rivalLife / S.rivalMax * 100) + '%';
+    $('yourLifeNum').textContent = Math.max(0, S.yourLife);
+    $('yourLifeOf').textContent = '/ ' + S.yourMax;
+    $('yourLifeBar').style.width = Math.max(0, S.yourLife / S.yourMax * 100) + '%';
+    $('shieldNote').textContent = S.shield > 0 ? 'Barnacle Plate: blocks ' + S.shield : '';
+    $('deckCount').textContent = S.deck.length;
+    $('discardCount').textContent = S.discard.length;
+
+    renderLanes();
+    renderHand();
+    renderIntent();
+    renderWheelCombos();
+    renderTide();
+
+    $('coachLine').innerHTML = S.coach;
+    var btn = $('revealBtn');
+    if (S.revealLive) { btn.disabled = false; btn.textContent = 'REVEAL'; }
+    else if (S.phase === 'resolved') { btn.disabled = false; btn.textContent = 'NEXT ROUND'; }
+    else if (S.placements.some(Boolean)) { btn.disabled = false; btn.textContent = 'REVEAL'; }
+    else { btn.disabled = true; btn.textContent = 'PLACE A CARD'; }
+    $('undoBtn').disabled = !(S.phase === 'place' && S.snapshots.length);
+    $('hintBtn').disabled = S.phase !== 'place';
+
+    // relic choices
+    var row = $('relicRow'); row.innerHTML = '';
+    S.relicChoices.forEach(function (r, i) {
+      var div = document.createElement('div');
+      div.className = 'relic-card' + (i === 1 ? ' mid' : '') + (S.relicPicked === r.id ? ' selected' : '');
+      div.innerHTML = '<div class="ric">' + D.motif(r.icon, '#F5B93F') + '</div><div class="rnm">' + r.name + '</div><div class="rfx">' + r.fx + '</div>';
+      div.addEventListener('click', function () { S.relicPicked = r.id; sfx('pick'); render(); });
+      row.appendChild(div);
+    });
+    $('descendBtn').textContent = 'DESCEND';
+  }
+
+  function lanePowers() {
+    if (S.shotLanes) return null;
+    if (S.phase === 'resolved' && S.lastResult) return S.lastResult.powers;
+    var known = rivalKnown();
+    var rival = known.map(function (k) { return k ? (k.card || { id: '__u', suit: k.suit, cost: 2, value: 4 }) : null; });
+    return E.powers(S.placements, rival, engineOpts());
+  }
+
+  function renderLanes() {
+    var wrap = $('lanes'); wrap.innerHTML = '';
+    var pw = lanePowers();
+    var pred = S.shotLanes ? null : predicted();
+    for (var i = 0; i < 3; i++) {
+      var lane = document.createElement('div');
+      lane.className = 'lane' + ((S.shotLanes && S.shotLanes[i] && S.shotLanes[i].hero) ? ' hero' : '');
+      var yCard = S.placements[i], rCard = S.rivalPlacements[i];
+      var yp = null, rp = null;
+      if (S.shotLanes && S.shotLanes[i]) { yp = S.shotLanes[i].youPower; rp = S.shotLanes[i].rivalPower; }
+      else if (pw) { yp = pw.you[i] ? pw.you[i].power : null; rp = pw.rival[i] ? pw.rival[i].power : null; }
+      var html = '<div class="lane-head">' + D.LANES[i] + '</div>';
+      html += '<div class="scorepills"><span class="scorepill you">YOU <span class="n">' + (yp === null ? '–' : yp) + '</span></span><span class="vs-swords">\u2694</span><span class="scorepill rival"><span class="n">' + (rp === null ? '–' : rp) + '</span> RIVAL</span></div>';
+      html += '<div class="lane-cards">';
+      // your side
+      if (yCard) {
+        var yPow = null;
+        if (S.shotLanes && S.shotLanes[i]) yPow = { power: S.shotLanes[i].youPower };
+        else if (pw && pw.you[i] && (S.phase === 'resolved' || pw.you[i].counter || pw.you[i].combo)) yPow = pw.you[i];
+        html += cardHTML(yCard, 'you', 'lane-card', yPow);
+      } else {
+        var click = (S.phase === 'place' && S.selected >= 0);
+        html += '<div class="slot' + (click ? ' clickable' : '') + '" data-lane="' + i + '">' + (click ? 'PLACE HERE' : 'YOUR CARD') + '</div>';
+      }
+      html += '<div class="vs-emblem">VS</div>';
+      // rival side
+      if (rCard) {
+        var known = rivalKnown()[i];
+        var showFace = S.phase === 'resolved' || (known && known.card) || (S.shotLanes && S.shotLanes[i] && S.shotLanes[i].rivalFace);
+        if (showFace) {
+          var rPow = null;
+          if (S.shotLanes && S.shotLanes[i]) rPow = { power: S.shotLanes[i].rivalPower };
+          else if (pw && pw.rival[i] && S.phase === 'resolved') rPow = pw.rival[i];
+          html += cardHTML(rCard, 'rival', 'lane-card', rPow);
+        } else {
+          html += backHTML(rCard.suit);
+        }
+      } else {
+        html += '<div class="slot">NO CARD</div>';
+      }
+      // damage arrow
+      var arrow = null;
+      if (S.shotLanes && S.shotLanes[i] && S.shotLanes[i].arrow) arrow = S.shotLanes[i].arrow;
+      else if (S.phase === 'resolved' && S.lastResult) {
+        var lr = S.lastResult.lanes[i];
+        if (lr.dmgToRival > 0) arrow = '\u2212' + lr.dmgToRival;
+      }
+      if (arrow) html += '<div class="dmg-arrow">' + arrow + '</div>';
+      html += '</div>';
+      // banner
+      html += '<div class="banner-slot">' + bannerFor(i, pred) + '</div>';
+      lane.innerHTML = html;
+      wrap.appendChild(lane);
+    }
+    // slot clicks
+    wrap.querySelectorAll('.slot.clickable').forEach(function (el) {
+      el.addEventListener('click', function () {
+        if (S.selected >= 0) placeCard(S.selected, Number(el.getAttribute('data-lane')));
+      });
+    });
+  }
+
+  function bannerFor(i, pred) {
+    if (S.shotLanes && S.shotLanes[i] && S.shotLanes[i].banner) {
+      var b = S.shotLanes[i].banner;
+      return '<span class="banner ' + b.cls + '">' + b.text + '</span>';
+    }
+    if (S.phase === 'resolved' && S.lastResult) {
+      var lr = S.lastResult.lanes[i];
+      var y = S.placements[i];
+      if (lr.counterYou && y) return '<span class="banner counter">COUNTER +' + (y.id === 'mirror' ? 3 : 2) + (lr.dmgToRival ? ' · WON +' + lr.dmgToRival : '') + '</span>';
+      if (lr.counterRival) return '<span class="banner lost">COUNTERED · LOST \u2212' + lr.dmgToYou + '</span>';
+      if (lr.winner === 'you') return '<span class="banner won">WON +' + lr.dmgToRival + '</span>';
+      if (lr.winner === 'rival') return '<span class="banner lost">LOST \u2212' + lr.dmgToYou + '</span>';
+      if (lr.winner === 'tie') return '<span class="banner tie">TIED — NO DAMAGE</span>';
+      return '';
+    }
+    // preview: sweep tag on TRENCH when sweep predicted
+    if (pred && pred.sweepYou && i === 2 && S.placements[i]) {
+      return '<span class="banner preview">+' + pred.sweepDmgYou + ' SWEEP</span>';
+    }
+    if (pred && S.placements[i]) {
+      var pl = pred.lanes[i];
+      if (pl.counterYou) return '<span class="banner preview">COUNTER LIVE</span>';
+    }
+    return '';
+  }
+
+  function renderHand() {
+    var wrap = $('hand'); wrap.innerHTML = '';
+    if (!S.hand.length) { wrap.innerHTML = '<div class="hand-empty">HAND EMPTY — REVEAL TO CONTINUE</div>'; return; }
+    S.hand.forEach(function (card, i) {
+      var div = document.createElement('div');
+      div.innerHTML = cardHTML(card, 'you', 'hand-card', null);
+      var el = div.firstChild;
+      if (i === S.selected) el.classList.add('selected');
+      if (S.phase === 'place' && card.cost > S.tide) el.classList.add('unaffordable');
+      el.addEventListener('click', function () {
+        if (S.phase !== 'place') return;
+        S.selected = (S.selected === i ? -1 : i);
+        sfx('pick');
+        render();
+      });
+      wrap.appendChild(el);
+    });
+  }
+
+  function renderIntent() {
+    $('intentTitle').textContent = 'INTENT — ' + S.captain.style;
+    var rows = $('intentRows'); rows.innerHTML = '';
+    var known = rivalKnown();
+    for (var i = 0; i < 3; i++) {
+      var k = known[i];
+      var row = document.createElement('div');
+      row.className = 'intent-row';
+      if (!k) {
+        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span style="color:#5f83b5">— no card —</span>';
+      } else if (k.card) {
+        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span class="sg" style="color:' + D.SUITS[k.suit].color + '">' + D.SUITS[k.suit].glyph + '</span><span>' + k.card.name + '</span><span class="vl">' + k.card.value + '</span>';
+      } else {
+        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span class="sg" style="color:' + D.SUITS[k.suit].color + '">' + D.SUITS[k.suit].glyph + '</span><span>' + k.suit + '</span><span class="vl">?</span>';
+      }
+      rows.appendChild(row);
+    }
+    var note = '';
+    if (S.captain.id === 'undertow') note = 'TIDE OF WAR: ' + E.announcedCombo(S.rivalPlacements) + ' announced · SWEEP +6';
+    else if (S.captain.id === 'grosk') note = S.relics.lens ? 'Tideglass Lens reveals the ? values.' : 'TWO-FRONT: suits shown, values hidden.';
+    else note = 'OPEN BOOK: exact cards shown. Plan the counter.';
+    $('intentNote').textContent = note;
+  }
+
+  function activeCounter() {
+    if (S.shotLanes) {
+      for (var i = 0; i < 3; i++) {
+        var sl = S.shotLanes[i];
+        if (sl && sl.hero && S.placements[i] && S.rivalPlacements[i]) return { from: S.placements[i].suit, to: S.rivalPlacements[i].suit };
+      }
+    }
+    var pw = lanePowers();
+    if (pw) {
+      for (var j = 0; j < 3; j++) if (pw.you[j] && pw.you[j].counter) return { from: S.placements[j].suit, to: S.rivalPlacements[j].suit };
+      for (var k = 0; k < 3; k++) if (pw.rival[k] && pw.rival[k].counter) return { from: S.rivalPlacements[k].suit, to: S.placements[k].suit };
+    }
+    return { from: null, to: null };
+  }
+
+  function renderWheelCombos() {
+    var ac = activeCounter();
+    $('wheel').innerHTML = D.wheelSVG(ac.from, ac.to);
+    $('wheelLegend').innerHTML = 'FANG \u25B2 beats KELP \u224B<br>KELP \u224B beats LURE \u2726<br>LURE \u2726 beats FANG \u25B2<br>' +
+      (ac.from ? '<span style="color:#F5B93F">COUNTER LIVE: ' + ac.from + ' \u2192 ' + ac.to + '</span>' : 'Counter = +2 POWER');
+    var pw = lanePowers();
+    var tags = pw ? pw.youTags : (S.shotLanes ? ['SCHOOL'] : []);
+    var list = $('comboList'); list.innerHTML = '';
+    D.COMBOS.forEach(function (c) {
+      var div = document.createElement('div');
+      div.className = 'combo-row' + (tags.indexOf(c[0]) >= 0 ? ' active' : '');
+      div.innerHTML = '<b>' + c[0] + '</b> — ' + c[1];
+      list.appendChild(div);
+    });
+  }
+
+  function renderTide() {
+    $('tideNum').textContent = S.tide + '/6';
+    var pips = $('tidePips'); pips.innerHTML = '';
+    for (var i = 0; i < 6; i++) {
+      var p = document.createElement('span');
+      p.className = 'pip' + (i < Math.min(6, S.tide) ? ' on' : '');
+      pips.appendChild(p);
+    }
+    var read = $('tideRead'), txt = $('tideReadText');
+    if (S.tideReadOverride) {
+      txt.textContent = S.tideReadOverride;
+      read.classList.toggle('lethal', /LETHAL/.test(S.tideReadOverride));
+      return;
+    }
+    if (!S.placements.some(Boolean)) {
+      txt.textContent = 'Place cards to preview the clash.';
+      read.classList.remove('lethal');
+      return;
+    }
+    var p = S.phase === 'resolved' && S.lastResult ? S.lastResult : predicted();
+    var parts = [];
+    p.lanes.forEach(function (l, i) {
+      if (l.youPower === null && l.rivalPower === null) return;
+      var seg = D.LANES[i] + ' ' + (l.youPower === null ? 0 : l.youPower) + ' vs ' + (l.rivalPower === null ? 0 : l.rivalPower);
+      if (l.dmgToRival > 0) seg += ' \u2192 ' + l.dmgToRival + ' dmg';
+      else if (l.dmgToYou > 0) seg += ' \u2192 lose ' + l.dmgToYou;
+      else seg += ' \u2192 tie';
+      parts.push(seg);
+    });
+    var text = parts.join(' · ');
+    if (p.sweepYou) text += ' · +' + p.sweepDmgYou + ' SWEEP';
+    if (p.sweepRival) text += ' · rival SWEEP +' + p.sweepDmgRival;
+    var lethalRival = (S.phase === 'resolved' ? S.rivalLife <= 0 : S.rivalLife - p.dmgToRival <= 0);
+    var lethalYou = (S.phase === 'resolved' ? S.yourLife <= 0 : S.yourLife - p.dmgToYou <= 0);
+    if (lethalRival) text += ' \u2192 LETHAL';
+    else if (lethalYou) text += ' \u2192 YOU FALL';
+    txt.textContent = text;
+    read.classList.toggle('lethal', lethalRival || lethalYou);
+  }
+
+  // ---------- input ----------
+  function bind() {
+    $('revealBtn').addEventListener('click', reveal);
+    $('undoBtn').addEventListener('click', undo);
+    $('hintBtn').addEventListener('click', hint);
+    $('muteBtn').addEventListener('click', function () { S.muted = !S.muted; render(); });
+    $('beginBtn').addEventListener('click', function () { sfx('win'); startCampaign(); });
+    $('howBtn').addEventListener('click', function () { $('rulesOverlay').classList.add('show'); });
+    $('rulesCloseBtn').addEventListener('click', function () { $('rulesOverlay').classList.remove('show'); });
+    $('descendBtn').addEventListener('click', function () {
+      if (S.relicChoices.length && !S.relicPicked) { S.relicPicked = S.relicChoices[Math.min(1, S.relicChoices.length - 1)].id; }
+      if (S.relicPicked) S.relics[S.relicPicked] = true;
+      S.winChipDuel = null;
+      startDuel(S.duelIdx + 1);
+    });
+    $('diveAgainBtn').addEventListener('click', function () { S.winChipDuel = null; startCampaign(); });
+    $('lossTitleBtn').addEventListener('click', showTitle);
+    $('crownAgainBtn').addEventListener('click', startCampaign);
+    $('crownTitleBtn').addEventListener('click', showTitle);
+    document.addEventListener('keydown', function (e) {
+      if (S.screen !== 'play') return;
+      var k = e.key.toLowerCase();
+      if (k >= '1' && k <= '6') {
+        var idx = Number(k) - 1;
+        if (idx < S.hand.length && S.phase === 'place') { S.selected = idx; sfx('pick'); render(); }
+      } else if (k === 'q' || k === 'w' || k === 'e') {
+        var lane = k === 'q' ? 0 : k === 'w' ? 1 : 2;
+        if (S.selected >= 0) placeCard(S.selected, lane);
+      } else if (k === ' ') { e.preventDefault(); reveal(); }
+      else if (k === 'u') undo();
+      else if (k === 'h') hint();
+      else if (k === 'm') { S.muted = !S.muted; render(); }
+    });
+  }
+
+  function fit() {
+    var scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    $('stage').style.transform = 'scale(' + scale + ')';
+  }
+
+  function initStatic() {
+    $('crestArt').innerHTML = D.crest();
+    $('crownCrest').innerHTML = D.crest();
+    var med = $('titleMedallions'); med.innerHTML = '';
+    [['morrow', 'Captain Morrow'], ['grosk', 'Bailiff Grosk'], ['undertow', 'The Undertow']].forEach(function (m) {
+      var div = document.createElement('div');
+      div.className = 'medallion';
+      div.innerHTML = '<div class="ring">' + D.portrait(D.CAPTAINS[m[0]].portrait) + '</div><div class="cap">' + m[1] + '</div>';
+      med.appendChild(div);
+    });
+  }
+
+  window.addEventListener('resize', fit);
+  initStatic();
+  bind();
+  fit();
+  // Idle table behind the title so the title shot has a court to dim.
+  S.captain = D.CAPTAINS.morrow;
+  S.hand = D.STARTER.slice(0, 5).map(inst);
+  S.deck = D.STARTER.slice(5).map(inst);
+  S.rivalHand = D.RIVAL_DECKS.morrow.slice(0, 5).map(inst);
+  S.rivalPlacements = [inst('driftpod'), inst('razor'), inst('driftpod')];
+  S.coach = '<b>Coach:</b> Read the intent, then place your cards.';
+  showTitle();
+
+  window.BrineUI = {
+    S: S, render: render, inst: inst, startCampaign: startCampaign,
+    startDuel: startDuel, showTitle: showTitle, showWin: showWin, showLoss: showLoss,
+    hideOverlays: hideOverlays, cardHTML: cardHTML
+  };
+})();

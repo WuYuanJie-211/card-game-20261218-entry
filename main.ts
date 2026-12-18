@@ -1,4 +1,4 @@
-// Entry program for the make.fun "Make the best card game" bounty
+// Entry program for BRINECROWN, make.fun "Make the best card game" bounty
 // (best-card-game-20261218-0000), Node 22, standard library only.
 //
 // The playable game lives in game/ as plain static files. Running this file
@@ -30,15 +30,23 @@ mkdirSync(outputDir, { recursive: true });
 stageFolder('game');
 stageFolder('screenshots');
 
-const shotNames = readdirSync(join(outputDir, 'screenshots')).filter((n) => !n.startsWith('.'));
-if (shotNames.length < 3 || shotNames.length > 4) {
-  throw new Error(`expected 3 or 4 screenshots, found ${shotNames.length}`);
+// Screenshots are ordered by name and the first is the cover, so validate
+// the exact ordered set rather than just a count: a misnamed or reordered
+// file would silently change which render judges see first.
+const EXPECTED_SHOTS = ['1-clash.jpg', '2-title.jpg', '3-win.jpg', '4-loss.jpg'];
+const shotNames = readdirSync(join(outputDir, 'screenshots'))
+  .filter((n) => !n.startsWith('.'))
+  .sort();
+if (shotNames.length !== EXPECTED_SHOTS.length || shotNames.some((n, i) => n !== EXPECTED_SHOTS[i])) {
+  throw new Error(`expected screenshots ${EXPECTED_SHOTS.join(', ')} in order, found ${shotNames.join(', ') || '(none)'}`);
 }
+let shotBytesTotal = 0;
 for (const name of shotNames) {
   const bytes = statSync(join(outputDir, 'screenshots', name)).size;
   if (bytes > 262144) {
     throw new Error(`screenshot ${name} is ${bytes} bytes, over the 256 KiB gate limit`);
   }
+  shotBytesTotal += bytes;
 }
 
 // Caps mirror the scorer's gate: the text cap shapes the dossier bytes, the
@@ -52,4 +60,12 @@ const dossier = buildDossier(outputDir, {
   game_path_max_bytes: 1000,
 });
 writeFileSync(join(outputDir, 'dossier.json'), dossier);
-console.log(`dossier.json: ${Buffer.byteLength(dossier, 'utf8')} bytes, ${shotNames.length} screenshots staged`);
+const dossierBytes = Buffer.byteLength(dossier, 'utf8');
+const DOSSIER_CAP = 1572864; // 1.5 MiB total dossier limit for this bounty
+if (dossierBytes > DOSSIER_CAP) {
+  throw new Error(`dossier.json is ${dossierBytes} bytes, over the ${DOSSIER_CAP} total cap`);
+}
+console.log(
+  `dossier.json: ${dossierBytes} bytes (${DOSSIER_CAP - dossierBytes} under the ${DOSSIER_CAP} cap), ` +
+  `${shotNames.length} screenshots staged (${shotBytesTotal} bytes, cover ${shotNames[0]})`
+);

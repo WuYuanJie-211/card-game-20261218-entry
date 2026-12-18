@@ -1,101 +1,99 @@
-// One Beat Ahead — screenshot staging.
-//
-// ?shot=title|table|win|loss jumps to a seeded state so the four
-// screenshots are real renders of this game's own code: the title over a
-// set table, a mid-round table where the player reads 5 against the
-// Banker's 7, a Big Seven win, and a short loss. With no flag the game
-// starts on its title screen as usual.
+// BRINECROWN screenshot states: ?shot=clash|title|win|loss (seeded, render-only).
+(function () {
+  'use strict';
+  var D = window.BrineData, U = window.BrineUI, S = U.S;
+  var shot = new URLSearchParams(window.location.search).get('shot');
+  if (!shot) return;
 
-'use strict';
-
-function shotCard(suit, value, kind) { return makeCard(suit, value, kind || 'plain'); }
-
-function stageTable() {
-  state = newMatch(20261218);
-  startRound(state, 20261218);
-  // Banker: CUT reads 7 (4+3), SET reads 3. Three cards still in hand.
-  state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 3)];
-  state.bank.piles.set = [shotCard('heart', 3)];
-  state.bank.hand = [shotCard('club', 2), shotCard('spade', 5), shotCard('heart', 6)];
-  state.bank.discardTop = shotCard('diamond', 5);
-  // You: CUT reads 5 (Bolt 2 + spade 2 + the Bolt's +1 token, needs 2),
-  // SET reads 4. Bolt in play, stack ready, the spade 2 in hand lands it.
-  state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 2)];
-  state.you.tokens = { cut: 1, set: 0 };
-  state.you.piles.set = [shotCard('heart', 4)];
-  state.you.hand = [
-    shotCard('diamond', 2, 'bolt'), shotCard('heart', 5), shotCard('club', 6),
-    shotCard('diamond', 1, 'steward'), shotCard('spade', 7, 'raw'),
-  ];
-  state.you.discardTop = shotCard('club', 3);
-  state.you.deck = [shotCard('heart', 2), shotCard('spade', 6), shotCard('club', 4),
-    shotCard('diamond', 5), shotCard('heart', 1)];
-  state.round = 3; // two rounds played, 1-1: this is the third
-  state.wins = { you: 1, bank: 1 };
-  state.turn = 'you';
-  state.phase = 'play';
-  state.picked = state.you.hand[0].id;
-  state.chosenPile = 'cut';
-  say('Your CUT reads <b>5</b> — the Banker sits on <b>7</b>. Play the 2 and land on it.');
-}
-
-function stageEnd(won) {
-  stageTable();
-  // A round ends with both hands empty and four cards played each.
-  state.you.hand = [];
-  state.bank.hand = [];
-  state.picked = null;
-  state.chosenPile = null;
-  if (won) {
-    // CUT: Bolt 2 + spade 3 + spade 1 + the Bolt's +1 token = 7 (Big Seven)
-    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 3), shotCard('spade', 1)];
-    state.you.piles.set = [shotCard('heart', 4)];
-    state.you.tokens = { cut: 1, set: 0 };
-    state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 2)];
-    state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
-    state.wins = { you: 3, bank: 1 };
-    state.round = 4;
-    state.lastResult = {
-      winner: 'you', youScore: 7, bankScore: 6,
-      youTotals: { cut: 7, set: 4 }, bankTotals: { cut: 6, set: 3 },
-      bigSeven: true, bigSevenWho: 'you', matchDone: true, round: 4,
-    };
-    state.phase = 'matchEnd';
-  } else {
-    // CUT: Bolt 2 + spade 1 + the Bolt's +1 token = 4
-    state.you.piles.cut = [shotCard('diamond', 2, 'bolt'), shotCard('spade', 1)];
-    state.you.piles.set = [shotCard('heart', 3), shotCard('spade', 1)]; // spade on SET counts 0
-    state.you.tokens = { cut: 1, set: 0 };
-    state.bank.piles.cut = [shotCard('spade', 4), shotCard('diamond', 3)];
-    state.bank.piles.set = [shotCard('heart', 3), shotCard('spade', 1)];
-    state.you.stackUsed = true;
-    state.wins = { you: 1, bank: 3 };
-    state.round = 4;
-    state.lastResult = {
-      winner: 'bank', youScore: 4, bankScore: 7,
-      youTotals: { cut: 4, set: 3 }, bankTotals: { cut: 7, set: 3 },
-      bigSeven: false, bigSevenWho: null, matchDone: true, round: 4,
-    };
-    state.phase = 'matchEnd';
+  function base() {
+    S.relics = {}; S.shield = 0; S.snapshots = []; S.selected = -1;
+    S.lastResult = null; S.winChipDuel = null; S.relicChoices = []; S.relicPicked = null;
+    S.killing = null; S.screen = 'play';
+    U.hideOverlays();
+    document.getElementById('table').className = '';
   }
-  say(won ? 'A Big Seven. The match is yours.' : 'Short. The Banker takes the match.');
-}
 
-(function boot() {
-  const flag = new URLSearchParams(location.search).get('shot');
-  if (flag === 'table') { stageTable(); render(); return; }
-  if (flag === 'win') { stageEnd(true); render(); return; }
-  if (flag === 'loss') { stageEnd(false); render(); return; }
-  if (flag === 'title') {
-    stageTable();
-    state.phase = 'title';
-    state.round = 1;
-    state.wins = { you: 0, bank: 0 };
-    state.picked = null;
-    state.chosenPile = null;
-    say('Round 1. Stack your deck, then play toward <b>7</b>.');
-    render();
-    return;
+  function loadClash() {
+    base();
+    S.duelIdx = 2; // Duel 3/8
+    S.captain = D.CAPTAINS.morrow;
+    S.round = 4;
+    S.yourLife = 24; S.yourMax = 30;
+    S.rivalLife = 7; S.rivalMax = 30;
+    S.tide = 0;
+    S.placements = [U.inst('snapjaw'), U.inst('glimmer'), U.inst('anchor')];
+    S.rivalPlacements = [U.inst('driftpod'), U.inst('razor'), U.inst('driftpod')];
+    S.hand = [U.inst('barbed'), U.inst('mirror')];
+    S.deck = ['piranha', 'razor', 'driftpod', 'nettle', 'curtain'].map(U.inst);
+    S.discard = ['nettle', 'dazzle'].map(U.inst);
+    S.rivalHand = ['curtain', 'nettle', 'spark'].map(U.inst);
+    S.phase = 'place';
+    S.revealLive = true;
+    S.shotLanes = [
+      { youPower: 6, rivalPower: 2, rivalFace: true, banner: { cls: 'won', text: 'WON +4' } },
+      { youPower: 8, rivalPower: 4, rivalFace: true, hero: true, arrow: '\u22125', banner: { cls: 'counter', text: 'COUNTER +2' } },
+      { youPower: 7, rivalPower: 2, rivalFace: true, banner: { cls: 'preview', text: '+4 SWEEP' } }
+    ];
+    S.tideReadOverride = 'TRENCH 7 vs 2 \u2192 5 dmg \u00B7 +4 SWEEP \u2192 LETHAL';
+    S.coach = '<b>Coach:</b> Sweep it: hold the Trench and the duel is yours.';
   }
-  render();
+
+  if (shot === 'clash') {
+    loadClash();
+    U.render();
+  } else if (shot === 'title') {
+    loadClash();
+    S.revealLive = false;
+    S.screen = 'title';
+    document.getElementById('table').className = 'dim25';
+    document.getElementById('titleOverlay').classList.add('show');
+    U.render();
+  } else if (shot === 'win') {
+    loadClash();
+    S.rivalLife = 0;
+    S.yourLife = 11;
+    S.winChipDuel = 4;
+    S.sweepWin = true;
+    S.relicChoices = [D.RELICS[0], D.RELICS[1], D.RELICS[3]]; // Lens, Barbed Hook, Siren's Scale
+    S.relicPicked = null;
+    document.getElementById('winRibbon').textContent = 'TIDE SWEEP \u2014 DUEL WON';
+    document.getElementById('winCaption').textContent = 'Captain Morrow yields the Sunken Stair.';
+    document.getElementById('winSub').textContent = 'Your LIFE 11/30 \u00B7 Rival LIFE 0/30';
+    document.getElementById('chooseLab').textContent = 'CHOOSE A RELIC';
+    document.getElementById('table').className = 'dimmed';
+    document.getElementById('winOverlay').classList.add('show');
+    U.render();
+  } else if (shot === 'loss') {
+    base();
+    S.duelIdx = 4; // Duel 5/8
+    S.captain = D.CAPTAINS.grosk;
+    S.round = 5;
+    S.yourLife = 0; S.yourMax = 30;
+    S.rivalLife = 6; S.rivalMax = 30;
+    S.tide = 2;
+    S.placements = [U.inst('nettle'), U.inst('glimmer'), U.inst('driftpod')];
+    S.rivalPlacements = [U.inst('snapjaw'), U.inst('driftpod'), U.inst('razor')];
+    S.hand = [U.inst('barbed'), U.inst('curtain'), U.inst('dazzle')];
+    S.deck = ['piranha', 'razor', 'driftpod', 'nettle'].map(U.inst);
+    S.discard = ['snapjaw', 'snapjaw', 'nettle'].map(U.inst);
+    S.rivalHand = ['piranha', 'bloodfin'].map(U.inst);
+    S.phase = 'resolved';
+    S.revealLive = false;
+    S.shotLanes = [
+      { youPower: 4, rivalPower: 3, rivalFace: true, banner: { cls: 'won', text: 'WON +1' } },
+      { youPower: 5, rivalPower: 2, rivalFace: true, banner: { cls: 'won', text: 'WON +3' } },
+      { youPower: 2, rivalPower: 6, rivalFace: true, hero: true, banner: { cls: 'lost', text: 'COUNTERED \u00B7 6 DMG' } }
+    ];
+    S.tideReadOverride = 'TRENCH 2 vs 6 \u2192 YOU FALL';
+    S.coach = '<b>Coach:</b> The Trench countered you. A LURE would have held it.';
+    var razor = U.inst('razor');
+    S.killing = { card: razor, dmg: 6, lane: 2 };
+    document.getElementById('lossCardWrap').innerHTML =
+      U.cardHTML(razor, 'rival', 'lane-card bigcard', { power: 6 }) + '<div class="dmgstamp">6 DMG</div>';
+    document.getElementById('lossSub').textContent = "Grosk's Razor Maw hit for exactly your LIFE.";
+    document.getElementById('lossTip').textContent = 'LURE \u2726 counters FANG \u25B2 \u2014 keep one in hand for the Trench.';
+    document.getElementById('table').className = 'dimmed';
+    document.getElementById('lossOverlay').classList.add('show');
+    U.render();
+  }
 })();
