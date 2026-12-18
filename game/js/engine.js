@@ -1,312 +1,402 @@
-// BRINECROWN engine: pure duel logic (power, combos, effects, AI, hint).
-// No DOM. Runs in the browser and under Node for the AI-vs-AI simulation.
-(function (global) {
-  'use strict';
+// BRINECROWN v2 engine: duel state, rotating lane currents, counter/combo
+// power math, lane resolution, the exact kill-chain preview, the exhaustive
+// hint search over legal stagings, and the three captain AIs. No DOM here.
 
-  var BEATS = { FANG: 'KELP', KELP: 'LURE', LURE: 'FANG' };
-
-  function counters(a, b) { return !!a && !!b && BEATS[a.suit] === b.suit; }
-
-  function shuffled(ids, rng) {
-    var a = ids.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(rng() * (i + 1));
-      var t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
-
-  // Combo bonuses for one side's placed cards (array of 3, nulls allowed).
-  function comboBonuses(cards) {
-    var placed = cards.filter(Boolean);
-    var bonus = [0, 0, 0];
-    var tags = [];
-    if (placed.length >= 2) {
-      var counts = {};
-      placed.forEach(function (c) { counts[c.suit] = (counts[c.suit] || 0) + 1; });
-      var pincer = false;
-      cards.forEach(function (c, i) {
-        if (c && counts[c.suit] >= 2) { bonus[i] += 1; pincer = true; }
-      });
-      if (pincer) tags.push('PINCER');
-    }
-    if (placed.length === 3) {
-      var suits = {};
-      placed.forEach(function (c) { suits[c.suit] = true; });
-      if (Object.keys(suits).length === 3) {
-        bonus = bonus.map(function (b, i) { return cards[i] ? b + 1 : b; });
-        tags.push('SCHOOL');
-      }
-    }
-    return { bonus: bonus, tags: tags };
-  }
-
-  // Debuffs each side suffers from the other's "played" effects.
-  function debuffs(mine, theirs) {
-    var d = [0, 0, 0];
-    theirs.forEach(function (c, i) {
-      if (!c) return;
-      if (c.id === 'bloodfin' || c.id === 'curtain') d[i] += 1;
-      if (c.id === 'dazzle') d[i] += 2;
-      if (c.id === 'drowned') {
-        for (var k = 0; k < 3; k++) if (k !== i) d[k] += 1;
-      }
-    });
-    return d;
-  }
-
-  // Effective POWER per lane for both sides.
-  // opts: { relics: {hookrelic:true...} for the player side }
-  function powers(you, rival, opts) {
-    opts = opts || {};
-    var cy = comboBonuses(you), cr = comboBonuses(rival);
-    var dy = debuffs(you, rival), dr = debuffs(rival, you);
-    var yCount = you.filter(Boolean).length, rCount = rival.filter(Boolean).length;
-    function calc(cards, foes, combo, deb, count, isPlayer) {
-      return cards.map(function (c, i) {
-        if (!c) return null;
-        var p = c.value + combo.bonus[i];
-        var foe = foes[i];
-        var ctr = counters(c, foe);
-        if (ctr) p += (c.id === 'mirror' ? 3 : 2);
-        if (c.id === 'piranha' && count === 3) p += 1;
-        if (isPlayer && opts.relics && opts.relics.hookrelic && c.suit === 'FANG' && i === 2) p += 1;
-        p -= deb[i];
-        if (p < 0) p = 0;
-        return { power: p, counter: ctr, combo: combo.bonus[i], debuff: deb[i] };
-      });
-    }
-    return {
-      you: calc(you, rival, cy, dy, yCount, true),
-      rival: calc(rival, you, cr, dr, rCount, false),
-      youTags: cy.tags, rivalTags: cr.tags
-    };
-  }
-
-  function winBonus(card, foe, relics, isPlayer) {
-    var b = 0;
-    if (!card) return 0;
-    if (card.id === 'barbed') b += 1;
-    if (card.id === 'leviathan') b += 2;
-    if ((card.id === 'snapjaw' || card.id === 'glimmer') && counters(card, foe)) b += 1;
-    if (card.id === 'starlure' && counters(card, foe)) b += 2;
-    if (isPlayer && relics && relics.scale && card.suit === 'LURE' && counters(card, foe)) b += 1;
-    return b;
-  }
-
-  // Resolve one round. Returns per-lane results + total damage each way.
-  // opts: { relics, rivalSweep (boss 6), playerSweepBase }
-  function resolveRound(you, rival, opts) {
-    opts = opts || {};
-    var pw = powers(you, rival, opts);
-    var lanes = [];
-    var dmgToRival = 0, dmgToYou = 0;
-    var youWins = 0, rivalWins = 0;
-    var drawsYou = 0, drawsRival = 0;
-    for (var i = 0; i < 3; i++) {
-      var y = you[i], r = rival[i];
-      var yp = pw.you[i] ? pw.you[i].power : null;
-      var rp = pw.rival[i] ? pw.rival[i].power : null;
-      var res = { lane: i, youPower: yp, rivalPower: rp, winner: null, dmgToRival: 0, dmgToYou: 0, counterYou: !!(pw.you[i] && pw.you[i].counter), counterRival: !!(pw.rival[i] && pw.rival[i].counter) };
-      if (y && r) {
-        if (yp > rp) {
-          res.winner = 'you';
-          res.dmgToRival = (yp - rp) + winBonus(y, r, opts.relics, true);
-          youWins++;
-          if (y.cost === 1) drawsYou += 1; // LUCKY DIP
-          if (y.id === 'marrow' && (yp - rp) >= 3) drawsYou += 1;
-          if (r.id === 'nettle' && (yp - rp) <= 2) res.dmgToYou += 1;
-          if (r.id === 'silt') res.dmgToYou += 2;
-        } else if (rp > yp) {
-          res.winner = 'rival';
-          res.dmgToYou = (rp - yp) + winBonus(r, y, null, false);
-          rivalWins++;
-          if (r.cost === 1) drawsRival += 1;
-          if (r.id === 'marrow' && (rp - yp) >= 3) drawsRival += 1;
-          if (y.id === 'nettle' && (rp - yp) <= 2) res.dmgToRival += 1;
-          if (y.id === 'silt') res.dmgToRival += 2;
-        } else {
-          res.winner = 'tie';
-        }
-      } else if (y && !r) {
-        res.winner = 'you';
-        res.dmgToRival = yp + winBonus(y, null, opts.relics, true);
-        youWins++;
-        if (y.cost === 1) drawsYou += 1;
-        if (y.id === 'marrow') drawsYou += 1;
-      } else if (r && !y) {
-        res.winner = 'rival';
-        res.dmgToYou = rp + winBonus(r, null, null, false);
-        rivalWins++;
-        if (r.cost === 1) drawsRival += 1;
-        if (r.id === 'marrow') drawsRival += 1;
-      }
-      dmgToRival += res.dmgToRival;
-      dmgToYou += res.dmgToYou;
-      lanes.push(res);
-    }
-    var sweepYou = youWins === 3, sweepRival = rivalWins === 3;
-    var sweepDmgYou = 0, sweepDmgRival = 0;
-    if (sweepYou) {
-      sweepDmgYou = 4 + (you.some(function (c) { return c && c.id === 'deeproot'; }) ? 3 : 0);
-      dmgToRival += sweepDmgYou;
-    }
-    if (sweepRival) {
-      sweepDmgRival = (opts.rivalSweep || 4) + (rival.some(function (c) { return c && c.id === 'deeproot'; }) ? 3 : 0);
-      dmgToYou += sweepDmgRival;
-    }
-    return {
-      lanes: lanes, dmgToRival: dmgToRival, dmgToYou: dmgToYou,
-      youWins: youWins, rivalWins: rivalWins,
-      sweepYou: sweepYou, sweepRival: sweepRival,
-      sweepDmgYou: sweepDmgYou, sweepDmgRival: sweepDmgRival,
-      drawsYou: drawsYou, drawsRival: drawsRival,
-      powers: pw
-    };
-  }
-
-  // All legal placements of hand cards into lanes within a Tide budget.
-  // Returns list of [cardIdx|null, cardIdx|null, cardIdx|null] (lane -> hand index).
-  function legalPlacements(hand, tide) {
-    var out = [];
-    var n = hand.length;
-    function rec(lane, used, cost, cur) {
-      if (lane === 3) { out.push(cur.slice()); return; }
-      cur.push(null); rec(lane + 1, used, cost, cur); cur.pop();
-      for (var i = 0; i < n; i++) {
-        if (used[i]) continue;
-        var c = hand[i];
-        if (cost + c.cost > tide + tideBonusOf(cur, hand)) continue;
-        used[i] = true; cur.push(i);
-        rec(lane + 1, used, cost + c.cost, cur);
-        cur.pop(); used[i] = false;
-      }
-    }
-    function tideBonusOf(cur, hand) {
-      var b = 0, placed = 0;
-      cur.forEach(function (idx) {
-        if (idx === null || idx === undefined) return;
-        placed++;
-        var c = hand[idx];
-        if (c.id === 'driftpod') b += 1;
-        if (c.id === 'undertow') b += 2;
-        if (c.id === 'bloom' && placed === 2) b += 1;
-      });
-      return b;
-    }
-    rec(0, {}, 0, []);
-    return out;
-  }
-
-  function placementCards(hand, placement) {
-    return placement.map(function (idx) { return idx === null ? null : hand[idx]; });
-  }
-
-  // Predicted differential of a placement vs known rival cards (intent).
-  // Unknown rival values (null card with suit known) use expected value 4.
-  function predict(youCards, rivalKnown, opts) {
-    var rival = rivalKnown.map(function (k) {
-      if (!k) return null;
-      if (k.card) return k.card;
-      return { id: '__unknown', suit: k.suit, cost: 2, value: 4 };
-    });
-    var r = resolveRound(youCards, rival, opts);
-    return r.dmgToRival - r.dmgToYou;
-  }
-
-  // Hint: search every legal placement, recommend the best differential.
-  function bestPlacement(hand, rivalKnown, tide, opts) {
-    var placements = legalPlacements(hand, tide);
-    var best = null, bestScore = -Infinity;
-    placements.forEach(function (p) {
-      var cards = placementCards(hand, p);
-      var placed = cards.filter(Boolean).length;
-      if (placed === 0) return;
-      var score = predict(cards, rivalKnown, opts);
-      // Small tie-breaks: prefer more cards, then cheaper total cost.
-      var cost = cards.reduce(function (s, c) { return s + (c ? c.cost : 0); }, 0);
-      score += placed * 0.01 - cost * 0.001;
-      if (score > bestScore) { bestScore = score; best = p; }
-    });
-    return { placement: best, score: bestScore };
-  }
-
-  // Rival AI: pick placements from its hand. Honest: never sees your hand.
-  // Stage 1 scores by own effective power + combos + countering your
-  // last-round suits. Stage 2 (when an opponent model is supplied) keeps the
-  // top candidates and picks the one your best response hurts least, sampled
-  // from hypothetical hands drawn from your public deck composition.
-  function aiPlacements(hand, maxCards, tide, lastSuits, rng, oppModel) {
-    var placements = legalPlacements(hand, tide);
-    var suitFreq = {};
-    (lastSuits || []).forEach(function (s) { suitFreq[s] = (suitFreq[s] || 0) + 1; });
-    var scored = [];
-    placements.forEach(function (p) {
-      var cards = placementCards(hand, p);
-      var placed = cards.filter(Boolean);
-      if (placed.length === 0 || placed.length > maxCards) return;
-      var combo = comboBonuses(cards);
-      var score = 0;
-      cards.forEach(function (c, i) {
-        if (!c) return;
-        score += c.value + combo.bonus[i];
-        if (c.id === 'piranha' && placed.length === 3) score += 1;
-        // Counter the suit you favoured last round.
-        Object.keys(suitFreq).forEach(function (s) {
-          if (BEATS[c.suit] === s) score += suitFreq[s] * 0.8;
-        });
-        if (i === 2) score += 0.3; // slight Trench preference
-        score += rng() * 0.4;
-      });
-      if (combo.tags.length) score += 1.2;
-      scored.push({ p: p, cards: cards, score: score });
-    });
-    if (!scored.length) return [null, null, null];
-    scored.sort(function (a, b) { return b.score - a.score; });
-    if (!oppModel || !oppModel.sampleHand) return scored[0].p;
-    var top = scored.slice(0, 16);
-    var best = top[0].p, bestScore = -Infinity;
-    top.forEach(function (cand) {
-      var known = cand.cards.map(function (c) {
-        if (!c) return null;
-        return oppModel.exact ? { card: c, suit: c.suit } : { suit: c.suit };
-      });
-      var trueKnown = cand.cards.map(function (c) { return c ? { card: c, suit: c.suit } : null; });
-      var total = 0, n = 8;
-      for (var s = 0; s < n; s++) {
-        var sample = oppModel.sampleHand();
-        // The player responds to what it can see (suits, or exact cards vs
-        // Morrow); the rival scores the response against its true cards, so
-        // strong hidden values bluff correctly.
-        var resp = bestPlacement(sample, known, tide, { relics: {}, rivalSweep: oppModel.rivalSweep || 4 });
-        if (!resp.placement) continue;
-        var respCards = placementCards(sample, resp.placement);
-        total += predict(respCards, trueKnown, { relics: {}, rivalSweep: oppModel.rivalSweep || 4 });
-      }
-      // Lower predicted player differential is better for the rival;
-      // own-power score breaks ties.
-      var score = -(total / n) + cand.score * 0.05;
-      if (score > bestScore) { bestScore = score; best = cand.p; }
-    });
-    return best;
-  }
-
-  // Combo the Undertow announces: PINCER if its placement pincers, else SCHOOL
-  // if it schools, else the combo it is closest to (announced intent).
-  function announcedCombo(cards) {
-    var t = comboBonuses(cards).tags;
-    if (t.indexOf('PINCER') >= 0) return 'PINCER';
-    if (t.indexOf('SCHOOL') >= 0) return 'SCHOOL';
-    return 'PINCER';
-  }
-
-  var api = {
-    BEATS: BEATS, counters: counters, shuffled: shuffled,
-    comboBonuses: comboBonuses, powers: powers, resolveRound: resolveRound,
-    legalPlacements: legalPlacements, placementCards: placementCards,
-    predict: predict, bestPlacement: bestPlacement,
-    aiPlacements: aiPlacements, announcedCombo: announcedCombo
+function makeSeededRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return function nextRandom() {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
   };
-  global.BrineEngine = api;
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+}
+
+function shuffledDeck(cardIds, rng) {
+  const deck = cardIds.slice();
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+  }
+  return deck;
+}
+
+function createDuelState(captainId, playerDeckIds, relicIds, seed) {
+  const captain = CAPTAINS[captainId];
+  const rng = makeSeededRng(seed);
+  const state = {
+    captainId,
+    rng,
+    round: 0,
+    playerLife: 30 + (relicIds.includes('barnacle-plate') ? 8 : 0),
+    playerLifeMax: 30 + (relicIds.includes('barnacle-plate') ? 8 : 0),
+    rivalLife: captain.life,
+    rivalLifeMax: captain.life,
+    relics: relicIds.slice(),
+    playerDeck: shuffledDeck(playerDeckIds, rng),
+    playerHand: [],
+    playerDiscard: [],
+    rivalDeck: shuffledDeck(captain.deck, rng),
+    rivalHand: [],
+    rivalDiscard: [],
+    staged: [null, null, null],       // player card ids per lane
+    rivalStaged: [[], [], []],        // rival card ids per lane (TWO-FRONT may hold 2)
+    tide: 6,
+    tideMax: 6,
+    phase: 'staging',                 // staging | revealed | won | lost
+    lastResolution: null,
+    roundsPlayed: 0,
+    sweepLastRound: false,
+  };
+  startRound(state);
+  return state;
+}
+
+function handSizeFor(state) {
+  return state.relics.includes('deep-net') ? 6 : 5;
+}
+
+function tidePerRoundFor(state) {
+  return 6 + (state.relics.includes('tideglass-lens') ? 1 : 0);
+}
+
+// Rotating lane current: one lane, one suit, +1 POWER (+2 with Current Bell).
+// Cycles SURFACE/FANG -> REEF/KELP -> TRENCH/LURE -> SURFACE/LURE ... by round.
+function laneCurrentForRound(round) {
+  const lane = (round - 1) % 3;
+  const suit = SUIT_ORDER[(round - 1) % 3];
+  return { lane, suit, bonus: 1 };
+}
+
+function drawCards(state, who, count) {
+  const deckKey = who === 'player' ? 'playerDeck' : 'rivalDeck';
+  const handKey = who === 'player' ? 'playerHand' : 'rivalHand';
+  const discardKey = who === 'player' ? 'playerDiscard' : 'rivalDiscard';
+  for (let n = 0; n < count; n++) {
+    if (state[deckKey].length === 0) {
+      if (state[discardKey].length === 0) return;
+      state[deckKey] = shuffledDeck(state[discardKey], state.rng);
+      state[discardKey] = [];
+    }
+    state[handKey].push(state[deckKey].pop());
+  }
+}
+
+function startRound(state) {
+  state.round += 1;
+  state.roundsPlayed = state.round;
+  state.staged = [null, null, null];
+  state.rivalStaged = [[], [], []];
+  state.tideMax = tidePerRoundFor(state);
+  state.tide = state.tideMax;
+  state.phase = 'staging';
+  drawCards(state, 'player', Math.max(0, handSizeFor(state) - state.playerHand.length));
+  drawCards(state, 'rival', Math.max(0, 6 - state.rivalHand.length));
+  stageRivalCards(state);
+}
+
+// ---------- power math: counters, combos, currents, effects, relics ----------
+function comboFlagsFor(stagedIds) {
+  const suits = stagedIds.filter(Boolean).map((id) => CARD_BY_ID[id].suit);
+  const school = new Set(suits).size === 3;
+  const pincer = suits.some((s, i) => suits.indexOf(s) !== i);
+  return { school, pincer };
+}
+
+// beliefRivalPower: when the rival stages face-down, the coach cannot see
+// powers, so honest previews estimate each hidden card at this flat power
+// (suits are shown on the backs, so counters still read true).
+function lanePowerBreakdown(state, laneIndex, stagedOverride, beliefRivalPower) {
+  const staged = stagedOverride || state.staged;
+  const mine = staged[laneIndex] ? CARD_BY_ID[staged[laneIndex]] : null;
+  const theirs = state.rivalStaged[laneIndex].map((id) => CARD_BY_ID[id]);
+  const current = laneCurrentForRound(state.round);
+  const currentBonus = state.relics.includes('current-bell') ? 2 : 1;
+  const myCombos = comboFlagsFor(staged);
+  const theirCombos = comboFlagsFor(state.rivalStaged.map((lane) => lane[0] || null));
+
+  function powerOf(card, foeCards, combos, isPlayer) {
+    if (!card) return { power: 0, counter: false, parts: [] };
+    let power = card.power;
+    const parts = [`${card.power}`];
+    const counter = foeCards.length > 0 && foeCards.some((foe) => SUITS[card.suit].beats === foe.suit)
+      && !foeCards.some((foe) => SUITS[foe.suit].beats === card.suit);
+    if (counter) { power += 2; parts.push('+2 counter'); }
+    if (counter && card.effect === 'counterPow') { power += card.amount; parts.push(`+${card.amount} counter art`); }
+    if (combos.school) { power += 1; parts.push('+1 SCHOOL'); }
+    if (combos.pincer) { power += 1; parts.push('+1 PINCER'); }
+    if (card.effect === 'pincerPow' && combos.pincer) { power += card.amount; parts.push(`+${card.amount} pincers`); }
+    if (current.lane === laneIndex && current.suit === card.suit) { power += currentBonus; parts.push(`+${currentBonus} current`); }
+    if (card.effect === 'trenchPow' && laneIndex === 2) { power += card.amount; parts.push(`+${card.amount} trench`); }
+    if (foeCards.some((foe) => foe.effect === 'debuff')) { power -= 2; parts.push('−2 ink'); }
+    return { power: Math.max(0, power), counter, parts };
+  }
+
+  const myPower = powerOf(mine, theirs, myCombos, true);
+  let rivalPowerTotal = 0;
+  let rivalCounter = false;
+  if (beliefRivalPower != null) {
+    rivalPowerTotal = beliefRivalPower * theirs.length;
+  } else {
+    for (const foe of theirs) {
+      const p = powerOf(foe, mine ? [mine] : [], theirCombos, false);
+      rivalPowerTotal += p.power;
+      if (p.counter) rivalCounter = true;
+    }
+  }
+  return {
+    mine, theirs,
+    myPower: myPower.power, myCounter: myPower.counter, myParts: myPower.parts,
+    rivalPower: rivalPowerTotal, rivalCounter,
+    current: current.lane === laneIndex ? current : null,
+    school: myCombos.school, pincer: myCombos.pincer,
+  };
+}
+
+function laneOutcome(state, laneIndex, stagedOverride, beliefRivalPower) {
+  const b = lanePowerBreakdown(state, laneIndex, stagedOverride, beliefRivalPower);
+  let winner = 'tie';
+  if (b.myPower > b.rivalPower) winner = 'player';
+  else if (b.rivalPower > b.myPower) winner = 'rival';
+  else if (b.mine && b.mine.effect === 'holdTie' && b.theirs.length > 0) winner = 'player';
+  else if (b.theirs.some((c) => c.effect === 'holdTie') && b.mine) winner = 'rival';
+  let dmgToRival = 0;
+  let dmgToPlayer = 0;
+  if (winner === 'player') {
+    dmgToRival = b.myPower - b.rivalPower;
+    if (b.mine.effect === 'counterDmg' && b.myCounter) dmgToRival += b.mine.amount + (state.relics.includes('sirens-scale') ? 1 : 0);
+    if (b.mine.effect === 'winDmg') dmgToRival += b.mine.amount;
+  } else if (winner === 'rival') {
+    dmgToPlayer = b.rivalPower - b.myPower;
+    const lead = b.theirs[0];
+    if (lead && lead.effect === 'counterDmg' && b.rivalCounter) dmgToPlayer += lead.amount;
+    if (lead && lead.effect === 'winDmg') dmgToPlayer += lead.amount;
+    if (b.mine && b.mine.effect === 'loseDmg') dmgToRival += b.mine.amount;
+  }
+  return { ...b, winner, dmgToRival, dmgToPlayer };
+}
+
+// The exact kill-chain: lane-by-lane damage from the current staging.
+function computeKillChain(state, stagedOverride, beliefRivalPower) {
+  const staged = stagedOverride || state.staged;
+  const lanes = [0, 1, 2].map((i) => laneOutcome(state, i, staged, beliefRivalPower));
+  const sweep = lanes.every((l) => l.winner === 'player' && l.mine);
+  const sweepDmg = sweep ? 4 : 0;
+  const totalToRival = lanes.reduce((s, l) => s + l.dmgToRival, 0) + sweepDmg;
+  const totalToPlayer = lanes.reduce((s, l) => s + l.dmgToPlayer, 0);
+  const luckyDip = lanes.some((l) => l.winner === 'player' && l.mine && l.mine.cost === 1);
+  const combos = comboFlagsFor(staged);
+  let rivalLeft = state.rivalLife;
+  const steps = [];
+  lanes.forEach((l, i) => {
+    if (l.dmgToRival > 0) { rivalLeft -= l.dmgToRival; steps.push(`−${l.dmgToRival} ${LANES[i]}`); }
+  });
+  if (sweepDmg > 0) { rivalLeft -= sweepDmg; steps.push(`−${sweepDmg} SWEEP`); }
+  const lethal = totalToRival >= state.rivalLife && totalToRival > 0;
+  return {
+    lanes, sweep, sweepDmg, totalToRival, totalToPlayer, luckyDip,
+    school: combos.school, pincer: combos.pincer, lethal,
+    rivalLifeAfter: state.rivalLife - totalToRival,
+    playerLifeAfter: state.playerLife - totalToPlayer,
+    steps,
+  };
+}
+
+function killChainLineText(state, chain) {
+  if (!state.staged.some(Boolean)) return 'Stage cards to read the tide.';
+  const parts = [`${state.rivalLife}`];
+  let left = state.rivalLife;
+  chain.lanes.forEach((l, i) => {
+    if (l.dmgToRival > 0) { left -= l.dmgToRival; parts.push(`−${l.dmgToRival} ${LANES[i]} → ${Math.max(0, left)}`); }
+  });
+  if (chain.sweepDmg > 0) { left -= chain.sweepDmg; parts.push(`−${chain.sweepDmg} SWEEP → ${Math.max(0, left)}`); }
+  let line = parts.join('  ');
+  if (chain.lethal) line += '  —  LETHAL';
+  else if (chain.totalToPlayer > 0) line += `  ·  you take −${chain.totalToPlayer}`;
+  return line;
+}
+
+// ---------- staging actions ----------
+function stagePlayerCard(state, handIndex, laneIndex) {
+  if (state.phase !== 'staging') return false;
+  if (state.staged[laneIndex]) return false;
+  const cardId = state.playerHand[handIndex];
+  if (!cardId) return false;
+  const card = CARD_BY_ID[cardId];
+  if (card.cost > state.tide) return false;
+  state.playerHand.splice(handIndex, 1);
+  state.staged[laneIndex] = cardId;
+  state.tide -= card.cost;
+  if (card.effect === 'tidePlayed') state.tide += card.amount;
+  if (card.effect === 'drawPlayed') drawCards(state, 'player', card.amount);
+  return true;
+}
+
+function unstagePlayerCard(state, laneIndex) {
+  const cardId = state.staged[laneIndex];
+  if (!cardId || state.phase !== 'staging') return false;
+  state.staged[laneIndex] = null;
+  state.tide += CARD_BY_ID[cardId].cost;
+  state.playerHand.push(cardId);
+  return true;
+}
+
+function undoLastStaging(state, stagingHistory) {
+  const last = stagingHistory.pop();
+  if (!last) return false;
+  return unstagePlayerCard(state, last);
+}
+
+// ---------- exhaustive hint search over every legal staging ----------
+function findBestStagingByExhaustiveSearch(state) {
+  const hand = state.playerHand.slice();
+  let best = null;
+  const laneChoices = [null, 0, 1, 2];
+  // Honest coach: against face-down captains the search estimates hidden
+  // powers at 4 instead of peeking at the real cards.
+  const belief = CAPTAINS[state.captainId].faceUp ? null : 4;
+  function scoreStaging(staged) {
+    const chain = computeKillChain(state, staged, belief);
+    let score = chain.totalToRival * 10 - chain.totalToPlayer * 12;
+    if (chain.lethal) score += 1000;
+    if (chain.sweep) score += 40;
+    if (chain.luckyDip) score += 6;
+    return score;
+  }
+  function search(cardIndex, staged, tideLeft) {
+    if (cardIndex >= hand.length) {
+      const score = scoreStaging(staged);
+      if (!best || score > best.score) best = { staged: staged.slice(), score };
+      return;
+    }
+    search(cardIndex + 1, staged, tideLeft);
+    const card = CARD_BY_ID[hand[cardIndex]];
+    if (card.cost > tideLeft) return;
+    for (const lane of laneChoices) {
+      if (lane === null || staged[lane]) continue;
+      staged[lane] = hand[cardIndex];
+      search(cardIndex + 1, staged, tideLeft - card.cost);
+      staged[lane] = null;
+    }
+  }
+  search(0, [null, null, null], state.tideMax);
+  return best;
+}
+
+function applyHintStaging(state) {
+  const best = findBestStagingByExhaustiveSearch(state);
+  if (!best) return null;
+  for (let lane = 0; lane < 3; lane++) if (state.staged[lane]) unstagePlayerCard(state, lane);
+  const history = [];
+  for (let lane = 0; lane < 3; lane++) {
+    const cardId = best.staged[lane];
+    if (!cardId) continue;
+    const handIndex = state.playerHand.indexOf(cardId);
+    if (handIndex >= 0 && stagePlayerCard(state, handIndex, lane)) history.push(lane);
+  }
+  return history;
+}
+
+// ---------- captain AI: commits before you stage, never reacts mid-round ----------
+function rivalTideForRound(state) {
+  let tide = 6;
+  if (state.captainId === 'undertow' && state.round % 2 === 0) tide += 1;
+  return tide;
+}
+
+function stageRivalCards(state) {
+  const captain = CAPTAINS[state.captainId];
+  let tide = rivalTideForRound(state);
+  const hand = state.rivalHand.slice();
+  const twoFront = state.captainId === 'grosk' && state.round >= 3;
+  // The rival reads you: it prefers the suit that counters what you staged in
+  // that lane last round, then raw power. It commits before you stage and
+  // never reacts mid-round.
+  const readSuits = state.lastPlayerSuits || [null, null, null];
+  const lanesOrder = [0, 1, 2].sort(() => state.rng() - 0.5);
+  for (const lane of lanesOrder) {
+    const affordable = hand.filter((id) => CARD_BY_ID[id].cost <= tide && state.rivalHand.includes(id));
+    if (!affordable.length) continue;
+    const counterSuit = readSuits[lane]
+      ? SUIT_ORDER.find((s) => SUITS[s].beats === readSuits[lane]) : null;
+    const pick = affordable.sort((a, b) => {
+      const ca = CARD_BY_ID[a]; const cb = CARD_BY_ID[b];
+      const scoreA = ca.power + (counterSuit && ca.suit === counterSuit ? 3 : 0);
+      const scoreB = cb.power + (counterSuit && cb.suit === counterSuit ? 3 : 0);
+      return scoreB - scoreA;
+    })[0];
+    state.rivalHand.splice(state.rivalHand.indexOf(pick), 1);
+    state.rivalStaged[lane].push(pick);
+    tide -= CARD_BY_ID[pick].cost;
+    if (CARD_BY_ID[pick].effect === 'tidePlayed') tide += CARD_BY_ID[pick].amount;
+    if (CARD_BY_ID[pick].effect === 'drawPlayed') drawCards(state, 'rival', CARD_BY_ID[pick].amount);
+  }
+  if (twoFront) {
+    const stackedLane = lanesOrder[0];
+    const extra = state.rivalHand.find((id) => CARD_BY_ID[id].cost <= tide);
+    if (extra) {
+      state.rivalHand.splice(state.rivalHand.indexOf(extra), 1);
+      state.rivalStaged[stackedLane].push(extra);
+    }
+  }
+  return captain;
+}
+
+// ---------- reveal: resolve lanes left to right, apply damage and effects ----------
+function resolveReveal(state) {
+  const chain = computeKillChain(state);
+  state.rivalLife -= chain.totalToRival;
+  state.playerLife -= chain.totalToPlayer;
+  state.sweepLastRound = chain.sweep;
+  let drewFromLuckyDip = false;
+  chain.lanes.forEach((l) => {
+    if (l.winner === 'player' && l.mine) {
+      if (l.mine.effect === 'healWin') state.playerLife = Math.min(state.playerLifeMax, state.playerLife + l.mine.amount);
+      if (l.mine.effect === 'drawWin') drawCards(state, 'player', l.mine.amount);
+      if (state.relics.includes('second-wind')) state.playerLife = Math.min(state.playerLifeMax, state.playerLife + 2);
+      if (l.mine.cost === 1) drewFromLuckyDip = true;
+    }
+    if (l.winner === 'rival' && l.mine && l.mine.effect === 'healLose') {
+      state.playerLife = Math.min(state.playerLifeMax, state.playerLife + l.mine.amount);
+    }
+  });
+  if (drewFromLuckyDip) drawCards(state, 'player', 1);
+  state.lastResolution = chain;
+  state.phase = 'revealed';
+  if (state.rivalLife <= 0 && state.playerLife > 0) state.phase = 'won';
+  else if (state.playerLife <= 0) state.phase = 'lost';
+  else if (state.rivalLife <= 0) state.phase = 'won';
+  return chain;
+}
+
+function finishRoundAndDrawNext(state) {
+  // Remember what you showed: the rival's next staging reads these suits.
+  state.lastPlayerSuits = state.staged.map((id) => (id ? CARD_BY_ID[id].suit : null));
+  for (let lane = 0; lane < 3; lane++) {
+    if (state.staged[lane]) state.playerDiscard.push(state.staged[lane]);
+    for (const id of state.rivalStaged[lane]) state.rivalDiscard.push(id);
+  }
+  startRound(state);
+}
+
+// AI-vs-AI duel used by the headless termination sim: hint search plays the
+// player side, the captain AI plays the rival. Returns rounds played.
+function simulateAiVsAiDuel(captainId, seed) {
+  const state = createDuelState(captainId, PLAYER_STARTER_DECK, [], seed);
+  let guard = 0;
+  while (state.phase !== 'won' && state.phase !== 'lost' && guard < 60) {
+    guard += 1;
+    applyHintStaging(state);
+    resolveReveal(state);
+    if (state.phase === 'revealed') finishRoundAndDrawNext(state);
+  }
+  return { phase: state.phase, rounds: state.roundsPlayed, playerLife: state.playerLife, rivalLife: state.rivalLife };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    makeSeededRng, shuffledDeck, createDuelState, laneCurrentForRound, drawCards, startRound,
+    comboFlagsFor, lanePowerBreakdown, laneOutcome, computeKillChain, killChainLineText,
+    stagePlayerCard, unstagePlayerCard, undoLastStaging, findBestStagingByExhaustiveSearch,
+    applyHintStaging, rivalTideForRound, stageRivalCards, resolveReveal, finishRoundAndDrawNext,
+    simulateAiVsAiDuel,
+  };
+}

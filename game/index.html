@@ -1,150 +1,145 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRINECROWN — Duel of the Drowned Court</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/brine.css">
 </head>
 <body>
-<div id="fit">
-  <div id="stage">
-    <div class="shafts"></div>
-    <div id="table">
-      <div class="topbar">
-        <span class="chip gold" id="campaignChip">THE DESCENT · DUEL 1/8</span>
-        <span id="relicChips"></span>
-        <span id="roundBadge">ROUND 1</span>
-        <span id="rivalBacks"></span>
-        <span class="chip" id="muteBtn" title="Mute (M)">SOUND ON</span>
-      </div>
+<div id="stage-scaler">
+<div id="stage" aria-label="BRINECROWN card duel stage">
 
-      <div class="leftcol">
-        <div class="portrait-row">
-          <div class="portrait" id="rivalPortrait"></div>
-          <div class="nameplate">
-            <div class="nm" id="rivalName">Captain Morrow</div>
-            <div class="tt" id="rivalTitle">the Angler Queen</div>
-            <span class="style-chip" id="rivalStyle">OPEN BOOK</span>
-          </div>
-        </div>
-        <div class="lifeblock rival">
-          <div class="lab">RIVAL LIFE</div>
-          <div class="lifenum"><span class="big" id="rivalLifeNum">30</span><span class="of" id="rivalLifeOf">/ 30</span></div>
-          <div class="lifebar"><div id="rivalLifeBar" style="width:100%"></div></div>
-        </div>
-      </div>
-
-      <div class="youlife-wrap">
-        <div class="stacks">
-          <div class="stack"><div class="n" id="deckCount">12</div><div class="l">YOUR DECK</div></div>
-          <div class="stack"><div class="n" id="discardCount">0</div><div class="l">DISCARD</div></div>
-        </div>
-        <div class="lifeblock you" style="margin-top:0">
-          <div class="lab">YOUR LIFE</div>
-          <div class="lifenum"><span class="big" id="yourLifeNum">30</span><span class="of" id="yourLifeOf">/ 30</span></div>
-          <div class="lifebar"><div id="yourLifeBar" style="width:100%"></div></div>
-          <div class="shieldnote" id="shieldNote"></div>
-        </div>
-      </div>
-
-      <div class="lanes" id="lanes"></div>
-
-      <div class="coach" id="coachLine"><b>Coach:</b> Read the intent, then place your cards.</div>
-
-      <div class="tide-row">
-        <div class="tidebox">
-          <span class="lab">TIDE</span><span class="num" id="tideNum">6/6</span>
-          <span class="pips" id="tidePips"></span>
-        </div>
-        <div class="tideread" id="tideRead"><span class="lab">TIDE READ</span><span class="tr-lines"><span id="tideReadText">Place cards to preview the clash.</span><span id="tideReadSub"></span></span></div>
-      </div>
-
-      <div class="hand" id="hand"></div>
-
-      <div class="rightrail">
-        <div class="panel">
-          <h3 id="intentTitle">INTENT — OPEN BOOK</h3>
-          <div id="intentBody"></div>
-        </div>
-        <div class="panel">
-          <h3>COUNTER WHEEL</h3>
-          <div class="wheelwrap">
-            <div class="wheel" id="wheel"></div>
-            <div class="wheel-counter" id="wheelCounter">COUNTER +2</div>
-          </div>
-        </div>
-        <div class="panel">
-          <h3>COMBOS</h3>
-          <div id="comboList"></div>
-        </div>
-        <button class="bigbtn" id="revealBtn" disabled>PLACE A CARD</button>
-        <div class="btnrow">
-          <button class="chipbtn" id="undoBtn">UNDO (U)</button>
-          <button class="chipbtn" id="hintBtn">HINT (H)</button>
-        </div>
-      </div>
-    </div>
-    <div class="vignette"></div>
-
-    <!-- TITLE -->
-    <div class="overlay" id="titleOverlay">
-      <div class="scrim"></div>
-      <div class="crest" id="crestArt"></div>
-      <div class="wordmark"><span class="brine">BRINE</span><span class="crown">CROWN</span></div>
-      <div class="coral-rule"></div>
-      <div class="subtitle">A three-lane duel beneath the waves</div>
-      <div class="medallions" id="titleMedallions"></div>
-      <button class="bigbtn goldbtn" id="beginBtn">BEGIN THE DESCENT</button>
-      <button class="bigbtn ghostbtn" id="howBtn">HOW TO PLAY</button>
-    </div>
-
-    <!-- RULES -->
-    <div class="overlay" id="rulesOverlay">
-      <div class="scrim"></div>
-      <div class="rules-box">
-        <h2>How to play BRINECROWN</h2>
-        <p>Each round you have <b>6 Tide</b> and a hand of 5. Place <b>at most 1 card per lane</b> — SURFACE, REEF, TRENCH. The rival's <b>INTENT</b> panel shows its plan before you place. Press <b>REVEAL</b>: lanes resolve left to right, higher <b>POWER</b> wins the lane and deals the difference as damage. Ties deal nothing.</p>
-        <p style="margin-top:8px"><b>Counter wheel:</b> FANG ▲ beats KELP ≋ beats LURE ✦ beats FANG. Countering adds <b>+2 POWER</b>. <b>Combos:</b> PINCER (same suit in 2+ lanes, +1 each), SCHOOL (3 different suits, +1 each), TIDE SWEEP (win all 3 lanes, +4 damage), LUCKY DIP (win a lane with a 1-cost card, draw 1).</p>
-        <p style="margin-top:8px">Win 8 duels down <b>THE DESCENT</b>. After each win, choose a relic. Keys: <b>1–5</b> pick, <b>Q/W/E</b> place, <b>Space</b> reveal, <b>U</b> undo, <b>H</b> hint, <b>M</b> mute. The <b>TIDE READ</b> previews your damage live — watch for LETHAL.</p>
-      </div>
-      <button class="bigbtn goldbtn" id="rulesCloseBtn">BACK TO THE COURT</button>
-    </div>
-
-    <!-- WIN / RELIC -->
-    <div class="overlay" id="winOverlay">
-      <div class="scrim"></div>
-      <div class="ribbon gold" id="winRibbon">TIDE SWEEP — DUEL WON</div>
-      <div class="caption" id="winCaption">Captain Morrow yields the Sunken Stair.</div>
-      <div class="subcap" id="winSub"></div>
-      <div class="choose-lab" id="chooseLab">CHOOSE A RELIC</div>
-      <div class="relic-row" id="relicRow"></div>
-      <button class="bigbtn goldbtn" id="descendBtn">DESCEND</button>
-    </div>
-
-    <!-- CAMPAIGN WIN -->
-    <div class="overlay" id="crownOverlay">
-      <div class="scrim"></div>
-      <div class="crest" id="crownCrest"></div>
-      <div class="ribbon gold">THE BRINECROWN IS YOURS</div>
-      <div class="caption">The Undertow stills. The Drowned Court bows.</div>
-      <div class="subcap" id="crownSub"></div>
-      <button class="bigbtn goldbtn" id="crownAgainBtn">DIVE AGAIN</button>
-      <button class="bigbtn ghostbtn" id="crownTitleBtn">TITLE</button>
-    </div>
-
-    <!-- LOSS -->
-    <div class="overlay" id="lossOverlay">
-      <div class="scrim"></div>
-      <div class="ribbon coral">THE TIDE TAKES YOU</div>
-      <div class="bigcard-wrap" id="lossCardWrap"></div>
-      <div class="subcap" id="lossSub"></div>
-      <div class="tipbox" id="lossTip"></div>
-      <button class="bigbtn goldbtn" id="diveAgainBtn">DIVE AGAIN</button>
-      <button class="bigbtn ghostbtn" id="lossTitleBtn">TITLE</button>
-    </div>
+  <!-- layered ocean scene behind every screen -->
+  <div id="ocean-scene" aria-hidden="true">
+    <div id="ocean-light-rays"></div>
+    <div id="ocean-bubbles"></div>
+    <div id="ocean-whale-silhouette"></div>
+    <div id="ocean-seabed-silhouette"></div>
   </div>
+
+  <!-- ============ CLASH SCREEN: three lanes, rival portrait, hand, kill-chain ============ -->
+  <section id="screen-clash">
+    <header id="clash-topbar">
+      <div id="campaign-banner">THE DESCENT · DUEL <span id="duel-index">1/8</span></div>
+      <div id="round-banner">ROUND <span id="round-index">1</span></div>
+      <div id="top-strip">
+        <span id="top-relic-icons"></span>
+        <span id="top-campaign-dots"></span>
+      </div>
+      <div id="topbar-tools">
+        <button id="sound-toggle" type="button">SOUND OFF</button>
+        <button id="rules-open" type="button">RULES</button>
+      </div>
+    </header>
+
+    <aside id="rival-column">
+      <div id="rival-portrait-frame"></div>
+      <div id="rival-nameplate">
+        <div id="rival-name">Captain Morrow</div>
+        <div id="rival-title">the Angler Queen</div>
+        <div id="rival-signature-chip">OPEN BOOK</div>
+      </div>
+      <div id="rival-intent-bubble">Morrow shows every card.</div>
+      <div id="rival-life-block">
+        <div class="life-label rival">RIVAL LIFE</div>
+        <div id="rival-life-numeral">30</div>
+        <div id="rival-life-max">/ 30</div>
+        <div id="rival-piles">DECK <b id="rival-deck-count">13</b> · DISCARD <b id="rival-discard-count">0</b></div>
+      </div>
+      <div id="your-life-block">
+        <div class="life-label you">YOUR LIFE</div>
+        <div id="your-life-numeral">30</div>
+        <div id="your-life-max">/ 30</div>
+        <div id="your-piles">DECK <b id="your-deck-count">13</b> · DISCARD <b id="your-discard-count">0</b></div>
+      </div>
+      <div id="tide-block">
+        <span id="tide-label">TIDE</span>
+        <span id="tide-numeral">6/6</span>
+        <span id="tide-pips"></span>
+      </div>
+    </aside>
+
+    <main id="lane-field">
+      <div id="lanes-row"></div>
+      <svg id="damage-arrow-layer" width="700" height="446" aria-hidden="true"></svg>
+      <div id="coach-line">Stage a card in each lane, then reveal.</div>
+      <div id="kill-chain-line"><span id="kill-chain-tag">TIDE READ</span><span id="kill-chain-text">Stage cards to read the tide.</span></div>
+    </main>
+
+    <aside id="rail-column">
+      <div id="counter-wheel-panel">
+        <div class="rail-heading">COUNTER WHEEL · +2</div>
+        <div id="counter-wheel-diagram"></div>
+        <div id="counter-live-line">COUNTER LIVE: —</div>
+      </div>
+      <button id="reveal-button" type="button">REVEAL<span>SPACE · resolve round</span></button>
+      <div id="clash-tools-row">
+        <button id="undo-button" type="button">UNDO (U)</button>
+        <button id="hint-button" type="button">HINT (H)</button>
+      </div>
+    </aside>
+
+    <footer id="hand-row"></footer>
+  </section>
+
+  <!-- ============ TITLE SCREEN ============ -->
+  <section id="screen-title" class="overlay-screen">
+    <div id="title-crown-art"></div>
+    <h1 id="title-wordmark">BRINECROWN</h1>
+    <div id="title-subtitle">DUEL OF THE DROWNED COURT</div>
+    <div id="title-captain-cards"></div>
+    <button id="begin-descent-button" type="button">BEGIN THE DESCENT</button>
+    <div id="title-howto-steps">
+      <div class="howto-step"><b>1 · STAGE</b><span>Play cards into 3 lanes with 6 Tide</span></div>
+      <div class="howto-step"><b>2 · COUNTER</b><span>FANG ▸ KELP ▸ LURE ▸ FANG for +2</span></div>
+      <div class="howto-step"><b>3 · SWEEP</b><span>Win lanes, deal damage, take the crown</span></div>
+    </div>
+  </section>
+
+  <!-- ============ WIN SCREEN: relic draft + card draft + campaign map ============ -->
+  <section id="screen-win" class="overlay-screen">
+    <h2 id="win-banner">TIDE SWEEP — DUEL WON</h2>
+    <div id="win-stats-line"></div>
+    <div id="draft-heading">CHOOSE A RELIC</div>
+    <div id="relic-draft-row"></div>
+    <div id="campaign-map-strip"></div>
+    <button id="next-duel-button" type="button">DIVE DEEPER</button>
+  </section>
+
+  <!-- ============ LOSS SCREEN ============ -->
+  <section id="screen-loss" class="overlay-screen">
+    <div id="loss-portrait-frame"></div>
+    <h2 id="loss-banner">THE TIDE TAKES YOU</h2>
+    <div id="loss-stats-line"></div>
+    <button id="dive-again-button" type="button">DIVE AGAIN</button>
+  </section>
+
+  <!-- ============ CAMPAIGN COMPLETE SCREEN ============ -->
+  <section id="screen-crown" class="overlay-screen">
+    <div id="crown-art"></div>
+    <h2 id="crown-banner">THE BRINECROWN IS YOURS</h2>
+    <div id="crown-stats-line"></div>
+    <button id="crown-again-button" type="button">DIVE AGAIN</button>
+  </section>
+
+  <!-- ============ RULES OVERLAY ============ -->
+  <section id="screen-rules" class="overlay-screen">
+    <h2 id="rules-heading">HOW THE COURT DUELS</h2>
+    <div id="rules-body">
+      <p><b>Stage</b> up to one card per lane — SURFACE, REEF, TRENCH — spending 6 Tide a round. Click a card, then a lane; or keys 1–5, arrow keys, Enter. Space reveals.</p>
+      <p><b>Counter wheel:</b> FANG ▲ beats KELP ≋ beats LURE ✦ beats FANG. A countering card gains +2 POWER. Lane currents rotate each round and add +1 to one suit in one lane.</p>
+      <p><b>Combos:</b> SCHOOL (3 suits in play, +1 each) · PINCER (same suit in 2+ lanes, +1 each) · TIDE SWEEP (win all 3 lanes, +4 damage) · LUCKY DIP (win a lane with a 1-cost card, draw 1).</p>
+      <p><b>Captains:</b> Morrow plays OPEN BOOK (her cards face-up) · Grosk fights TWO-FRONT (2 cards in one lane from round 3) · The Undertow wages TIDE OF WAR (+1 Tide every other round).</p>
+      <p><b>The Descent:</b> 8 duels. Win to draft 1 of 3 relics — Tideglass Lens, Barnacle Plate, Siren's Scale and more bend the rules in your favour. Lose once and the tide takes you.</p>
+    </div>
+    <button id="rules-close" type="button">BACK TO THE DUEL</button>
+  </section>
+
 </div>
+</div>
+<p id="status-line" role="status" aria-live="polite"></p>
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/ui.js"></script>
