@@ -20,7 +20,7 @@
     rivalHand: [], rivalDeck: [], rivalDiscard: [],
     placements: [null, null, null], rivalPlacements: [null, null, null],
     snapshots: [], selected: -1, phase: 'place', // place | resolved
-    lastResult: null, lastSuits: [], muted: false,
+    lastResult: null, lastTaken: 0, lastSuits: [], muted: false,
     coach: '', tideReadOverride: null, shotLanes: null, revealLive: false,
     relicChoices: [], relicPicked: null, killing: null, sweepWin: false
   };
@@ -102,7 +102,7 @@
     S.tide = 6;
     S.placements = [null, null, null];
     S.snapshots = []; S.selected = -1;
-    S.phase = 'place'; S.lastResult = null;
+    S.phase = 'place'; S.lastResult = null; S.lastTaken = 0;
     while (S.hand.length < handTarget()) {
       var d = drawCards(1);
       if (!d.length) break;
@@ -260,6 +260,7 @@
       var absorbed = Math.min(S.shield, toYou);
       S.shield -= absorbed; toYou -= absorbed;
     }
+    S.lastTaken = toYou;
     S.rivalLife -= res.dmgToRival;
     S.yourLife -= toYou;
     // killing card: lane with max damage to you
@@ -405,9 +406,9 @@
 
     $('coachLine').innerHTML = S.coach;
     var btn = $('revealBtn');
-    if (S.revealLive) { btn.disabled = false; btn.textContent = 'REVEAL'; }
-    else if (S.phase === 'resolved') { btn.disabled = false; btn.textContent = 'NEXT ROUND'; }
-    else if (S.placements.some(Boolean)) { btn.disabled = false; btn.textContent = 'REVEAL'; }
+    if (S.revealLive) { btn.disabled = false; btn.innerHTML = '<span>REVEAL</span><span class="btn-sub">SPACE \u00B7 resolve round</span>'; }
+    else if (S.phase === 'resolved') { btn.disabled = false; btn.innerHTML = '<span>NEXT ROUND</span><span class="btn-sub">SPACE \u00B7 next round</span>'; }
+    else if (S.placements.some(Boolean)) { btn.disabled = false; btn.innerHTML = '<span>REVEAL</span><span class="btn-sub">SPACE \u00B7 resolve round</span>'; }
     else { btn.disabled = true; btn.textContent = 'PLACE A CARD'; }
     $('undoBtn').disabled = !(S.phase === 'place' && S.snapshots.length);
     $('hintBtn').disabled = S.phase !== 'place';
@@ -477,7 +478,7 @@
       if (S.shotLanes && S.shotLanes[i] && S.shotLanes[i].arrow) arrow = S.shotLanes[i].arrow;
       else if (S.phase === 'resolved' && S.lastResult) {
         var lr = S.lastResult.lanes[i];
-        if (lr.dmgToRival > 0) arrow = '\u2212' + lr.dmgToRival;
+        if (lr.dmgToRival > 0) arrow = '\u2212' + lr.dmgToRival + ' DMG';
       }
       if (arrow) html += '<div class="dmg-arrow">' + arrow + '</div>';
       html += '</div>';
@@ -540,34 +541,39 @@
   }
 
   function renderIntent() {
-    $('intentTitle').textContent = 'INTENT — ' + S.captain.style;
-    var rows = $('intentRows'); rows.innerHTML = '';
+    $('intentTitle').textContent = 'INTENT \u2014 ' + S.captain.style;
+    var body = $('intentBody');
+    if (S.captain.id === 'morrow') {
+      body.innerHTML = '<div class="intent-line">Rival cards face-up in lanes</div>';
+      return;
+    }
+    var line = '';
+    if (S.captain.id === 'undertow') {
+      line = E.announcedCombo(S.rivalPlacements) + ' announced \u00B7 SWEEP +6' + (S.relics.lens ? ' \u00B7 values revealed' : ' \u00B7 values hidden');
+    } else {
+      line = S.relics.lens ? 'Tideglass Lens reveals the ? values.' : 'Suits shown, values hidden.';
+    }
     var known = rivalKnown();
+    var chips = '';
     for (var i = 0; i < 3; i++) {
       var k = known[i];
-      var row = document.createElement('div');
-      row.className = 'intent-row';
-      if (!k) {
-        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span style="color:#5f83b5">— no card —</span>';
-      } else if (k.card) {
-        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span class="sg" style="color:' + D.SUITS[k.suit].color + '">' + D.SUITS[k.suit].glyph + '</span><span>' + k.card.name + '</span><span class="vl">' + k.card.value + '</span>';
-      } else {
-        row.innerHTML = '<span class="ln">' + D.LANES[i] + '</span><span class="sg" style="color:' + D.SUITS[k.suit].color + '">' + D.SUITS[k.suit].glyph + '</span><span>' + k.suit + '</span><span class="vl">?</span>';
-      }
-      rows.appendChild(row);
+      if (!k) continue;
+      var col = D.SUITS[k.suit].color;
+      chips += '<span class="intent-chip" style="border-color:' + col + ';color:' + col + '">' + D.LANES[i] + ' ' + D.SUITS[k.suit].glyph + ' ' + k.suit + (k.card ? ' ' + k.card.value : '') + '</span>';
     }
-    var note = '';
-    if (S.captain.id === 'undertow') note = 'TIDE OF WAR: ' + E.announcedCombo(S.rivalPlacements) + ' announced · SWEEP +6';
-    else if (S.captain.id === 'grosk') note = S.relics.lens ? 'Tideglass Lens reveals the ? values.' : 'TWO-FRONT: suits shown, values hidden.';
-    else note = 'OPEN BOOK: exact cards shown. Plan the counter.';
-    $('intentNote').textContent = note;
+    if (!chips) chips = '<span class="intent-chip">NO COMMITMENT</span>';
+    body.innerHTML = '<div class="intent-line"><span class="dim">' + line + '</span></div><div class="intent-chips">' + chips + '</div>';
   }
 
   function activeCounter() {
     if (S.shotLanes) {
       for (var i = 0; i < 3; i++) {
         var sl = S.shotLanes[i];
-        if (sl && sl.hero && S.placements[i] && S.rivalPlacements[i]) return { from: S.placements[i].suit, to: S.rivalPlacements[i].suit };
+        if (sl && sl.hero && S.placements[i] && S.rivalPlacements[i]) {
+          if (E.counters(S.placements[i], S.rivalPlacements[i])) return { from: S.placements[i].suit, to: S.rivalPlacements[i].suit };
+          if (E.counters(S.rivalPlacements[i], S.placements[i])) return { from: S.rivalPlacements[i].suit, to: S.placements[i].suit };
+          return { from: S.placements[i].suit, to: S.rivalPlacements[i].suit };
+        }
       }
     }
     var pw = lanePowers();
@@ -581,17 +587,97 @@
   function renderWheelCombos() {
     var ac = activeCounter();
     $('wheel').innerHTML = D.wheelSVG(ac.from, ac.to);
-    $('wheelLegend').innerHTML = 'FANG \u25B2 beats KELP \u224B<br>KELP \u224B beats LURE \u2726<br>LURE \u2726 beats FANG \u25B2<br>' +
-      (ac.from ? '<span style="color:#F5B93F">COUNTER LIVE: ' + ac.from + ' \u2192 ' + ac.to + '</span>' : 'Counter = +2 POWER');
-    var pw = lanePowers();
-    var tags = pw ? pw.youTags : (S.shotLanes ? ['SCHOOL'] : []);
+    var wc = $('wheelCounter');
+    wc.textContent = ac.from ? 'COUNTER LIVE: ' + ac.from + ' \u2192 ' + ac.to : 'COUNTER +2';
+    wc.classList.toggle('live', !!ac.from);
+    var tags = [];
+    if (S.shotLanes) {
+      var counts = {};
+      S.placements.forEach(function (c) { if (c) counts[c.suit] = (counts[c.suit] || 0) + 1; });
+      if (Object.keys(counts).length === 3) tags.push('SCHOOL');
+      if (Object.keys(counts).some(function (s) { return counts[s] >= 2; })) tags.push('PINCER');
+      if (S.shotLanes.every(function (sl) { return sl && sl.youPower > sl.rivalPower; })) tags.push('TIDE SWEEP');
+    } else {
+      var pw = lanePowers();
+      if (pw) tags = pw.youTags.slice();
+      var p = (S.phase === 'resolved' && S.lastResult) ? S.lastResult : predicted();
+      if (p.sweepYou) tags.push('TIDE SWEEP');
+      var lucky = false;
+      p.lanes.forEach(function (l, i) { if (l.winner === 'you' && S.placements[i] && S.placements[i].cost === 1) lucky = true; });
+      if (lucky) tags.push('LUCKY DIP');
+    }
     var list = $('comboList'); list.innerHTML = '';
     D.COMBOS.forEach(function (c) {
+      var active = tags.indexOf(c[0]) >= 0;
       var div = document.createElement('div');
-      div.className = 'combo-row' + (tags.indexOf(c[0]) >= 0 ? ' active' : '');
-      div.innerHTML = '<b>' + c[0] + '</b> — ' + c[1];
+      div.className = 'combo-row' + (active ? ' active' : '');
+      div.innerHTML = '<b>' + c[0] + '</b> <span class="ctext">\u2014 ' + c[1] + '</span>' + (active ? '<span class="combo-tag">ACTIVE</span>' : '');
       list.appendChild(div);
     });
+  }
+
+  // Bonus-damage components of a player card's win, for the kill-chain
+  // explanation line. Mirrors the engine's winBonus breakdown.
+  function bonusParts(card, foe) {
+    var parts = [];
+    if (!card) return parts;
+    var ctr = E.counters(card, foe);
+    if (card.id === 'barbed') parts.push(card.name + ' (+1)');
+    if (card.id === 'leviathan') parts.push(card.name + ' (+2)');
+    if ((card.id === 'snapjaw' || card.id === 'glimmer') && ctr) parts.push(card.name + ' counter (+1)');
+    if (card.id === 'starlure' && ctr) parts.push(card.name + ' counter (+2)');
+    if (S.relics.scale && card.suit === 'LURE' && ctr) parts.push("Siren's Scale (+1)");
+    return parts;
+  }
+
+  // Kill chain: rival LIFE walked down lane by lane in resolve order, then
+  // the sweep, ending LETHAL or the surviving life. Line 2 explains any
+  // bonus-damage component, else the damage coming back at you.
+  function chainFor(p, startRival, startYou, takenYou) {
+    var parts = [String(startRival)], life = startRival, expl = [], lethal = false;
+    for (var i = 0; i < 3; i++) {
+      var l = p.lanes[i], d = l.dmgToRival;
+      if (!(d > 0)) continue;
+      life -= d;
+      parts.push('\u2212' + d + ' ' + D.LANES[i]);
+      var y = S.placements[i];
+      if (l.winner === 'you' && y) {
+        var bp = bonusParts(y, S.rivalPlacements[i]);
+        if (bp.length) {
+          if (l.rivalPower === null) expl.push(D.LANES[i] + ' \u2212' + d + ' = unopposed ' + l.youPower + ' + ' + bp.join(' + '));
+          else expl.push(D.LANES[i] + ' \u2212' + d + ' = ' + l.youPower + ' vs ' + l.rivalPower + ' margin (+' + (l.youPower - l.rivalPower) + ') + ' + bp.join(' + '));
+        }
+      } else if (l.winner === 'rival' && y) {
+        expl.push(D.LANES[i] + ' \u2212' + d + ' = ' + y.name + ' lose-lane effect');
+      }
+      if (life <= 0) { parts.push('LETHAL'); lethal = true; break; }
+      parts.push(String(life));
+    }
+    if (!lethal && p.sweepYou) {
+      life -= p.sweepDmgYou;
+      parts.push('+' + p.sweepDmgYou + ' SWEEP');
+      parts.push(life <= 0 ? 'LETHAL' : String(life));
+      if (life <= 0) lethal = true;
+    }
+    var l1 = parts.length === 1 ? startRival + ' \u2192 no lane damage \u2192 ' + startRival : parts.join(' \u2192 ');
+    var l2 = expl.join(' \u00B7 ');
+    var youFall = startYou - takenYou <= 0;
+    if (!l2 && takenYou > 0) {
+      l2 = 'Rival hits you for ' + takenYou + ' \u2014 your LIFE ' + startYou + ' \u2192 ' + (youFall ? '0 \u00B7 YOU FALL' : (startYou - takenYou));
+      if (p.sweepRival) l2 += ' (incl. rival SWEEP +' + p.sweepDmgRival + ')';
+    } else if (l2 && youFall) {
+      l2 += ' \u00B7 YOU FALL: rival deals ' + takenYou;
+    }
+    return { l1: l1, l2: l2, lethal: lethal || youFall };
+  }
+
+  function fitLine(el, basePx, minPx) {
+    var size = basePx;
+    el.style.fontSize = size + 'px';
+    while (el.scrollWidth > el.clientWidth && size > minPx) {
+      size -= 0.5;
+      el.style.fontSize = size + 'px';
+    }
   }
 
   function renderTide() {
@@ -602,36 +688,28 @@
       p.className = 'pip' + (i < Math.min(6, S.tide) ? ' on' : '');
       pips.appendChild(p);
     }
-    var read = $('tideRead'), txt = $('tideReadText');
+    var read = $('tideRead'), txt = $('tideReadText'), sub = $('tideReadSub');
+    var l1, l2, lethal;
     if (S.tideReadOverride) {
-      txt.textContent = S.tideReadOverride;
-      read.classList.toggle('lethal', /LETHAL/.test(S.tideReadOverride));
-      return;
+      l1 = S.tideReadOverride.l1; l2 = S.tideReadOverride.l2 || '';
+      lethal = /LETHAL|YOU FALL/.test(l1);
+    } else if (!S.placements.some(Boolean) && S.phase !== 'resolved') {
+      l1 = 'Place cards to preview the clash.'; l2 = ''; lethal = false;
+    } else {
+      var res = S.phase === 'resolved' && S.lastResult;
+      var p2 = res ? S.lastResult : predicted();
+      var startRival = res ? S.rivalLife + p2.dmgToRival : S.rivalLife;
+      var taken = res ? S.lastTaken : Math.max(0, p2.dmgToYou - S.shield);
+      var startYou = res ? S.yourLife + taken : S.yourLife;
+      var ch = chainFor(p2, startRival, startYou, taken);
+      l1 = ch.l1; l2 = ch.l2; lethal = ch.lethal;
     }
-    if (!S.placements.some(Boolean)) {
-      txt.textContent = 'Place cards to preview the clash.';
-      read.classList.remove('lethal');
-      return;
-    }
-    var p = S.phase === 'resolved' && S.lastResult ? S.lastResult : predicted();
-    var parts = [];
-    p.lanes.forEach(function (l, i) {
-      if (l.youPower === null && l.rivalPower === null) return;
-      var seg = D.LANES[i] + ' ' + (l.youPower === null ? 0 : l.youPower) + ' vs ' + (l.rivalPower === null ? 0 : l.rivalPower);
-      if (l.dmgToRival > 0) seg += ' \u2192 ' + l.dmgToRival + ' dmg';
-      else if (l.dmgToYou > 0) seg += ' \u2192 lose ' + l.dmgToYou;
-      else seg += ' \u2192 tie';
-      parts.push(seg);
-    });
-    var text = parts.join(' · ');
-    if (p.sweepYou) text += ' · +' + p.sweepDmgYou + ' SWEEP';
-    if (p.sweepRival) text += ' · rival SWEEP +' + p.sweepDmgRival;
-    var lethalRival = (S.phase === 'resolved' ? S.rivalLife <= 0 : S.rivalLife - p.dmgToRival <= 0);
-    var lethalYou = (S.phase === 'resolved' ? S.yourLife <= 0 : S.yourLife - p.dmgToYou <= 0);
-    if (lethalRival) text += ' \u2192 LETHAL';
-    else if (lethalYou) text += ' \u2192 YOU FALL';
-    txt.textContent = text;
-    read.classList.toggle('lethal', lethalRival || lethalYou);
+    txt.innerHTML = l1.replace('LETHAL', '<span class="lethal-word">LETHAL</span>').replace('YOU FALL', '<span class="lethal-word">YOU FALL</span>');
+    sub.textContent = l2;
+    sub.style.display = l2 ? '' : 'none';
+    fitLine(txt, 15, 11);
+    if (l2) fitLine(sub, 12.5, 9.5);
+    read.classList.toggle('lethal', lethal);
   }
 
   // ---------- input ----------

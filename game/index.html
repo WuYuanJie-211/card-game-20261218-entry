@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>BRINECROWN — Duel of the Drowned Court</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/brine.css">
 </head>
 <body>
@@ -32,13 +33,13 @@
           <div class="lifenum"><span class="big" id="rivalLifeNum">30</span><span class="of" id="rivalLifeOf">/ 30</span></div>
           <div class="lifebar"><div id="rivalLifeBar" style="width:100%"></div></div>
         </div>
+      </div>
+
+      <div class="youlife-wrap">
         <div class="stacks">
           <div class="stack"><div class="n" id="deckCount">12</div><div class="l">YOUR DECK</div></div>
           <div class="stack"><div class="n" id="discardCount">0</div><div class="l">DISCARD</div></div>
         </div>
-      </div>
-
-      <div class="youlife-wrap">
         <div class="lifeblock you" style="margin-top:0">
           <div class="lab">YOUR LIFE</div>
           <div class="lifenum"><span class="big" id="yourLifeNum">30</span><span class="of" id="yourLifeOf">/ 30</span></div>
@@ -56,7 +57,7 @@
           <span class="lab">TIDE</span><span class="num" id="tideNum">6/6</span>
           <span class="pips" id="tidePips"></span>
         </div>
-        <div class="tideread" id="tideRead"><span class="lab">TIDE READ</span><span id="tideReadText">Place cards to preview the clash.</span></div>
+        <div class="tideread" id="tideRead"><span class="lab">TIDE READ</span><span class="tr-lines"><span id="tideReadText">Place cards to preview the clash.</span><span id="tideReadSub"></span></span></div>
       </div>
 
       <div class="hand" id="hand"></div>
@@ -64,14 +65,13 @@
       <div class="rightrail">
         <div class="panel">
           <h3 id="intentTitle">INTENT — OPEN BOOK</h3>
-          <div id="intentRows"></div>
-          <div class="intent-note" id="intentNote"></div>
+          <div id="intentBody"></div>
         </div>
         <div class="panel">
           <h3>COUNTER WHEEL</h3>
           <div class="wheelwrap">
             <div class="wheel" id="wheel"></div>
-            <div class="wheel-legend" id="wheelLegend">FANG ▲ beats KELP ≋<br>KELP ≋ beats LURE ✦<br>LURE ✦ beats FANG ▲<br>Counter = +2 POWER</div>
+            <div class="wheel-counter" id="wheelCounter">COUNTER +2</div>
           </div>
         </div>
         <div class="panel">
@@ -83,7 +83,6 @@
           <button class="chipbtn" id="undoBtn">UNDO (U)</button>
           <button class="chipbtn" id="hintBtn">HINT (H)</button>
         </div>
-        <div class="keyhints">1–5 pick card · Q/W/E place lane · Space reveal · U undo · H hint · M mute</div>
       </div>
     </div>
     <div class="vignette"></div>

@@ -93,10 +93,10 @@
   ];
 
   var COMBOS = [
-    ['PINCER', 'Same suit in 2+ lanes: +1 POWER each'],
-    ['SCHOOL', '3 different suits: +1 POWER each'],
-    ['TIDE SWEEP', 'Win all 3 lanes: +4 damage'],
-    ['LUCKY DIP', 'Win a lane with a 1-cost card: draw 1']
+    ['SCHOOL', '3 suits in play: +1 POWER each'],
+    ['TIDE SWEEP', 'win all 3 lanes: +4 dmg'],
+    ['PINCER', 'same suit in 2+ lanes: +1 POWER'],
+    ['LUCKY DIP', 'win a lane with a 1-cost card: draw 1']
   ];
 
   // ---------- inline SVG art ----------
@@ -162,8 +162,8 @@
       var mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
       var cx = 70, cy = 62;
       var qx = mx + (mx - cx) * 0.35, qy = my + (my - cy) * 0.35;
-      return '<path d="M' + A[0] + ' ' + A[1] + ' Q' + qx + ' ' + qy + ' ' + B[0] + ' ' + B[1] + '" stroke="' + (on ? '#F5B93F' : '#2A4A7A') + '" stroke-width="' + (on ? 5 : 3) + '" fill="none" stroke-linecap="round"/>' +
-        (on ? '<circle cx="' + B[0] + '" cy="' + B[1] + '" r="5" fill="#F5B93F"/>' : '');
+      return '<path d="M' + A[0] + ' ' + A[1] + ' Q' + qx + ' ' + qy + ' ' + B[0] + ' ' + B[1] + '" stroke="' + (on ? '#F5B93F' : '#2A4A7A') + '" stroke-width="' + (on ? 7.5 : 4.5) + '" fill="none" stroke-linecap="round"/>' +
+        (on ? '<circle cx="' + B[0] + '" cy="' + B[1] + '" r="6" fill="#F5B93F"/>' : '');
     }
     var s = arc('FANG', 'KELP', activeFrom === 'FANG' && activeTo === 'KELP') +
       arc('KELP', 'LURE', activeFrom === 'KELP' && activeTo === 'LURE') +

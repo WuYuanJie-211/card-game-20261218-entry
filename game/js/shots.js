@@ -19,7 +19,7 @@
     S.captain = D.CAPTAINS.morrow;
     S.round = 4;
     S.yourLife = 24; S.yourMax = 30;
-    S.rivalLife = 7; S.rivalMax = 30;
+    S.rivalLife = 16; S.rivalMax = 30;
     S.tide = 0;
     S.placements = [U.inst('snapjaw'), U.inst('glimmer'), U.inst('anchor')];
     S.rivalPlacements = [U.inst('driftpod'), U.inst('razor'), U.inst('driftpod')];
@@ -31,10 +31,13 @@
     S.revealLive = true;
     S.shotLanes = [
       { youPower: 6, rivalPower: 2, rivalFace: true, banner: { cls: 'won', text: 'WON +4' } },
-      { youPower: 8, rivalPower: 4, rivalFace: true, hero: true, arrow: '\u22125', banner: { cls: 'counter', text: 'COUNTER +2' } },
+      { youPower: 8, rivalPower: 4, rivalFace: true, hero: true, arrow: '\u22125 DMG', banner: { cls: 'counter', text: 'COUNTER +2' } },
       { youPower: 7, rivalPower: 2, rivalFace: true, banner: { cls: 'preview', text: '+4 SWEEP' } }
     ];
-    S.tideReadOverride = 'TRENCH 7 vs 2 \u2192 5 dmg \u00B7 +4 SWEEP \u2192 LETHAL';
+    S.tideReadOverride = {
+      l1: '16 \u2192 \u22124 SURFACE \u2192 12 \u2192 \u22125 REEF \u2192 7 \u2192 \u22125 TRENCH \u2192 2 \u2192 +4 SWEEP \u2192 LETHAL',
+      l2: 'REEF \u22125 = 8 vs 4 margin (+4) + Glimmer Eel counter (+1)'
+    };
     S.coach = '<b>Coach:</b> Sweep it: hold the Trench and the duel is yours.';
   }
 
@@ -84,7 +87,7 @@
       { youPower: 5, rivalPower: 2, rivalFace: true, banner: { cls: 'won', text: 'WON +3' } },
       { youPower: 2, rivalPower: 6, rivalFace: true, hero: true, banner: { cls: 'lost', text: 'COUNTERED \u00B7 6 DMG' } }
     ];
-    S.tideReadOverride = 'TRENCH 2 vs 6 \u2192 YOU FALL';
+    S.tideReadOverride = { l1: 'TRENCH 2 vs 6 \u2192 YOU FALL', l2: '' };
     S.coach = '<b>Coach:</b> The Trench countered you. A LURE would have held it.';
     var razor = U.inst('razor');
     S.killing = { card: razor, dmg: 6, lane: 2 };
