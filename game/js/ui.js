@@ -336,16 +336,17 @@ function drawDamageArrow(chain) {
   const a = laneEl.getBoundingClientRect();
   const b = lifeEl.getBoundingClientRect();
   const x1 = (a.left + a.width / 2 - stageRect.left) / scale;
-  const y1 = (a.top - stageRect.top) / scale;
+  const y1 = (a.top + a.height / 2 - stageRect.top) / scale;
   const x2 = (b.right - stageRect.left) / scale;
-  const y2 = (b.top + 20 - stageRect.top) / scale;
-  // Two-segment arc: crest above the lane headers, then dive down the
-  // column gap into the rival LIFE block — never over cards or text.
-  const crestY = 50;
-  const diveX = x2 + 14;
+  const y2 = (b.top + 34 - stageRect.top) / scale;
+  // Corridor route: rise just under the score row, run left above the card
+  // tops, then dive down the column gap into the rival LIFE block. The path
+  // stays clear of score numerals, cost pips, card art, and text lines.
+  const corridorY = (a.top - stageRect.top) / scale - 34;
+  const diveX = x2 + 12;
   svg.setAttribute('viewBox', '0 0 1280 480');
   svg.innerHTML = `<defs><marker id="arrow-head" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#ff5a7a"/></marker></defs>
-    <path d="M ${x1} ${y1} C ${x1} ${crestY}, ${diveX + 70} ${crestY}, ${diveX + 24} ${crestY + 46} C ${diveX} ${crestY + 90}, ${diveX - 2} ${y2 - 60}, ${x2 + 4} ${y2}" fill="none" stroke="#ff5a7a" stroke-width="4" stroke-dasharray="9 6" marker-end="url(#arrow-head)"/>`;
+    <path d="M ${x1} ${y1} C ${x1} ${corridorY + 6}, ${x1 - 34} ${corridorY}, ${diveX + 26} ${corridorY} C ${diveX} ${corridorY}, ${diveX - 2} ${y2 - 70}, ${x2 - 38} ${y2}" fill="none" stroke="#ff5a7a" stroke-width="4" stroke-dasharray="9 6" marker-end="url(#arrow-head)"/>`;
 }
 
 // ---------- main render ----------
