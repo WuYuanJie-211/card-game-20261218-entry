@@ -391,7 +391,7 @@ function renderClash() {
   }
   el('counter-wheel-diagram').innerHTML = counterWheelHtml(chain);
   el('top-relic-icons').innerHTML = G.campaign.relics
-    .map((id) => `<span class="relic-icon" title="${RELIC_BY_ID[id].name}: ${RELIC_BY_ID[id].text}">${RELIC_BY_ID[id].icon}</span>`).join('');
+    .map((id) => `<span class="relic-chip" title="${RELIC_BY_ID[id].name}: ${RELIC_BY_ID[id].text}"><span class="relic-icon">${RELIC_BY_ID[id].icon}</span><span class="relic-chip-name">${RELIC_BY_ID[id].name.split(' ').pop()}</span></span>`).join('');
   el('top-campaign-dots').innerHTML = campaignDotsHtml();
   const revealBtn = el('reveal-button');
   if (state.phase === 'staging') revealBtn.innerHTML = 'REVEAL<span>SPACE · resolve round</span>';
@@ -451,7 +451,7 @@ function renderLoss() {
   const captain = CAPTAINS[state.captainId];
   el('loss-portrait-frame').innerHTML = captainPortraitSvg(captain.portrait);
   el('loss-stats-line').textContent =
-    `${captain.name} keeps ${Math.max(0, state.rivalLife)}/${state.rivalLifeMax} LIFE · you fell in duel ${G.campaign.duelIndex + 1}/8 after ${state.roundsPlayed} rounds`;
+    `${captain.name} keeps ${Math.max(0, state.rivalLife)} of ${state.rivalLifeMax} LIFE · your LIFE 0/${state.playerLifeMax} · duel ${G.campaign.duelIndex + 1}/8 after ${state.roundsPlayed} rounds`;
 }
 
 function renderAll() {

@@ -39,8 +39,10 @@ button { font-family: inherit; cursor: pointer; }
   column-gap: 8px; padding: 0 8px;
 }
 #top-strip { display: flex; align-items: center; gap: 12px; }
-#top-relic-icons { display: flex; gap: 4px; }
+#top-relic-icons { display: flex; gap: 6px; align-items: center; }
 #top-relic-icons .relic-icon { width: 21px; height: 21px; font-size: 11px; border-radius: 6px; }
+.relic-chip { display: flex; align-items: center; gap: 3px; }
+.relic-chip-name { font-size: 10px; font-weight: 900; letter-spacing: .05em; color: #ffd166; }
 #top-campaign-dots { display: flex; gap: 4px; }
 #top-campaign-dots .campaign-dot { width: 19px; height: 19px; font-size: 9.5px; }
 #clash-topbar { grid-area: top; display: flex; align-items: center; justify-content: space-between; }
@@ -261,18 +263,18 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- overlay screens ---------- */
 .overlay-screen {
   position: absolute; inset: 0; z-index: 10; display: none; flex-direction: column;
-  align-items: center; justify-content: center; gap: 8px; padding: 14px 30px;
+  align-items: center; justify-content: center; gap: 6px; padding: 8px 30px;
   background: linear-gradient(180deg, rgba(11,33,72,.94), rgba(6,18,36,.97));
 }
-#title-crown-art svg { height: 78px; }
-#title-wordmark { font-size: 62px; font-weight: 900; letter-spacing: .06em; color: #fff; text-shadow: 0 0 26px rgba(57,230,214,.5); line-height: 1; }
+#title-crown-art svg { height: 52px; }
+#title-wordmark { font-size: 52px; font-weight: 900; letter-spacing: .06em; color: #fff; text-shadow: 0 0 26px rgba(57,230,214,.5); line-height: 1; }
 #title-subtitle { font-size: 14px; font-weight: 800; letter-spacing: .34em; color: #f5b93f; }
 #title-captain-cards { display: flex; gap: 12px; margin-top: 4px; }
 .title-captain-card {
   width: 248px; border-radius: 12px; border: 2px solid #2a4a72; background: rgba(6,18,36,.8);
   padding: 7px 10px 8px; text-align: center;
 }
-.title-captain-portrait { height: 86px; border-radius: 8px; overflow: hidden; }
+.title-captain-portrait { height: 70px; border-radius: 8px; overflow: hidden; }
 .title-captain-portrait svg { width: 100%; height: 100%; display: block; }
 .title-captain-name { font-size: 16px; font-weight: 900; margin-top: 4px; }
 .title-captain-rule { font-size: 11px; font-weight: 900; color: #f5b93f; letter-spacing: .05em; }
