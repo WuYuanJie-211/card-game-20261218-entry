@@ -175,8 +175,9 @@ function render() {
   }
   $('dimmer').classList.toggle('hidden', !(state.phase === 'play' && state.turn === 'bank'));
   const terminal = state.phase === 'roundEnd' || state.phase === 'matchEnd';
-  $('message').style.visibility = terminal ? 'hidden' : 'visible';
-  $('score-panel').style.visibility = terminal ? 'hidden' : 'visible';
+  const covered = terminal || state.phase === 'title';
+  $('message').style.visibility = covered ? 'hidden' : 'visible';
+  $('score-panel').style.visibility = covered ? 'hidden' : 'visible';
   if (terminal) { $('you-need-cut').textContent = ''; $('you-need-set').textContent = ''; }
   if (state.message) $('message').innerHTML = state.message;
 
