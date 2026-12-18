@@ -133,6 +133,7 @@ function lanePowerBreakdown(state, laneIndex, stagedOverride, beliefRivalPower) 
   const myPower = powerOf(mine, theirs, myCombos, true);
   let rivalPowerTotal = 0;
   let rivalCounter = false;
+  let rivalParts = [];
   if (beliefRivalPower != null) {
     rivalPowerTotal = beliefRivalPower * theirs.length;
   } else {
@@ -140,14 +141,16 @@ function lanePowerBreakdown(state, laneIndex, stagedOverride, beliefRivalPower) 
       const p = powerOf(foe, mine ? [mine] : [], theirCombos, false);
       rivalPowerTotal += p.power;
       if (p.counter) rivalCounter = true;
+      if (rivalParts.length === 0) rivalParts = p.parts;
     }
   }
   return {
     mine, theirs,
     myPower: myPower.power, myCounter: myPower.counter, myParts: myPower.parts,
-    rivalPower: rivalPowerTotal, rivalCounter,
+    rivalPower: rivalPowerTotal, rivalCounter, rivalParts,
     current: current.lane === laneIndex ? current : null,
     school: myCombos.school, pincer: myCombos.pincer,
+    rivalSchool: theirCombos.school, rivalPincer: theirCombos.pincer,
   };
 }
 
@@ -198,6 +201,38 @@ function computeKillChain(state, stagedOverride, beliefRivalPower) {
     playerLifeAfter: state.playerLife - totalToPlayer,
     steps,
   };
+}
+
+// The hand-checkable breakdown under the Tide Read: every point of lane
+// damage is named (margin, counter bonus with its card + relic parts), so a
+// reader can verify the chain from the printed card values alone.
+function killChainBreakdownText(state, chain) {
+  const parts = [];
+  let counterNamed = false;
+  chain.lanes.forEach((l, i) => {
+    if (l.winner !== 'player' || l.dmgToRival <= 0) return;
+    const margin = l.myPower - l.rivalPower;
+    let text = `${LANES[i]} −${l.dmgToRival} = margin ${margin}`;
+    const bonus = l.dmgToRival - margin;
+    if (bonus > 0 && l.mine) {
+      if (l.mine.effect === 'counterDmg' && l.myCounter) {
+        // Name the relic part once in full; later lanes use the short form
+        // so the whole breakdown stays on one line.
+        const relicPart = state.relics.includes('sirens-scale') ? ` + Scale 1` : '';
+        text += counterNamed
+          ? ` + counter ${bonus} (${l.mine.amount}${relicPart})`
+          : ` + counter ${bonus} (card ${l.mine.amount}${relicPart})`;
+        counterNamed = true;
+      } else if (l.mine.effect === 'winDmg') {
+        text += ` + bite ${bonus}`;
+      } else {
+        text += ` + bonus ${bonus}`;
+      }
+    }
+    parts.push(text);
+  });
+  if (chain.sweepDmg > 0) parts.push(`SWEEP −${chain.sweepDmg}`);
+  return parts.join('  ·  ');
 }
 
 function killChainLineText(state, chain) {
@@ -394,7 +429,7 @@ function simulateAiVsAiDuel(captainId, seed) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     makeSeededRng, shuffledDeck, createDuelState, laneCurrentForRound, drawCards, startRound,
-    comboFlagsFor, lanePowerBreakdown, laneOutcome, computeKillChain, killChainLineText,
+    comboFlagsFor, lanePowerBreakdown, laneOutcome, computeKillChain, killChainLineText, killChainBreakdownText,
     stagePlayerCard, unstagePlayerCard, undoLastStaging, findBestStagingByExhaustiveSearch,
     applyHintStaging, rivalTideForRound, stageRivalCards, resolveReveal, finishRoundAndDrawNext,
     simulateAiVsAiDuel,

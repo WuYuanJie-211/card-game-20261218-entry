@@ -223,25 +223,26 @@ function cardBackHtml(card) {
   </div>`;
 }
 
-// The lane the damage arrow flies from: most damage, ties broken by the
-// bigger staged power so the arrow leaves the showcase lane.
+// The lane the damage arrow flies from: most damage, ties broken toward
+// the leftmost lane so the arc to the rival LIFE stays short and clean.
 function pickDamageArrowLane(chain) {
   let best = 0;
   chain.lanes.forEach((l, i) => {
-    const b = chain.lanes[best];
-    if (l.dmgToRival > b.dmgToRival || (l.dmgToRival === b.dmgToRival && l.myPower > b.myPower)) best = i;
+    if (l.dmgToRival > chain.lanes[best].dmgToRival) best = i;
   });
   return best;
 }
 
 // Active combos ride on the lanes as tiny glow tags, not in a rail list.
+// Rival combo bonuses get their own tags too: every +1 in a lane total must
+// be visible on the frame, whichever side earned it.
 function laneComboTagsHtml(state, laneIndex, chain) {
   const outcome = chain.lanes[laneIndex];
   const tags = [];
-  // The TRENCH chip already carries SWEEP +4; stacking SCHOOL there crowds it.
-  const roomForSuitTags = !(laneIndex === 2 && chain.sweep);
-  if (roomForSuitTags && chain.school && outcome.mine) tags.push('<span class="lane-combo-tag">SCHOOL+1</span>');
-  if (roomForSuitTags && chain.pincer && outcome.mine) tags.push('<span class="lane-combo-tag">PINCER+1</span>');
+  if (chain.school && outcome.mine) tags.push('<span class="lane-combo-tag">SCHOOL+1</span>');
+  if (chain.pincer && outcome.mine) tags.push('<span class="lane-combo-tag">PINCER+1</span>');
+  if (outcome.rivalSchool && outcome.theirs.length) tags.push('<span class="lane-combo-tag rival-tag">RIVAL SCHOOL+1</span>');
+  if (outcome.rivalPincer && outcome.theirs.length) tags.push('<span class="lane-combo-tag rival-tag">RIVAL PINCER+1</span>');
   if (outcome.winner === 'player' && outcome.mine && outcome.mine.cost === 1) {
     tags.push('<span class="lane-combo-tag dip-tag">DIP·DRAW</span>');
   }
@@ -256,18 +257,20 @@ function laneHtml(state, laneIndex, chain) {
   const showRival = captain.faceUp || state.phase !== 'staging';
   const maxDmgLane = pickDamageArrowLane(chain);
   const showDmgBadge = laneIndex === maxDmgLane && outcome.dmgToRival > 0 && state.phase === 'staging';
+  // One sign convention everywhere: damage reads as a negative number on
+  // the life it removes (rival damage teal, your damage pink).
   let resultChip = '';
   if (state.phase === 'staging') {
     if (outcome.myCounter && outcome.mine) resultChip = `<div class="lane-result-chip counter-chip">COUNTER +2</div>`;
-    else if (outcome.winner === 'player' && outcome.mine) resultChip = `<div class="lane-result-chip won-chip">WON −${outcome.dmgToRival}</div>`;
-    else if (outcome.winner === 'rival' && outcome.theirs.length) resultChip = `<div class="lane-result-chip lost-chip">LOSING · −${outcome.dmgToPlayer}</div>`;
+    else if (outcome.winner === 'player' && outcome.mine) resultChip = `<div class="lane-result-chip won-chip">−${outcome.dmgToRival} DMG</div>`;
+    else if (outcome.winner === 'rival' && outcome.theirs.length) resultChip = `<div class="lane-result-chip lost-chip">−${outcome.dmgToPlayer} LIFE</div>`;
     else if (outcome.mine && outcome.theirs.length) resultChip = `<div class="lane-result-chip tie-chip">TIED</div>`;
   } else {
-    if (outcome.winner === 'player') resultChip = `<div class="lane-result-chip won-chip">WON −${outcome.dmgToRival}</div>`;
-    else if (outcome.winner === 'rival') resultChip = `<div class="lane-result-chip lost-chip">LOST · −${outcome.dmgToPlayer}</div>`;
+    if (outcome.winner === 'player') resultChip = `<div class="lane-result-chip won-chip">−${outcome.dmgToRival} DMG</div>`;
+    else if (outcome.winner === 'rival') resultChip = `<div class="lane-result-chip lost-chip">−${outcome.dmgToPlayer} LIFE</div>`;
     else resultChip = `<div class="lane-result-chip tie-chip">TIED</div>`;
   }
-  if (laneIndex === 2 && chain.sweep) resultChip += `<div class="lane-result-chip sweep-chip">SWEEP +4</div>`;
+  if (laneIndex === 2 && chain.sweep) resultChip += `<div class="lane-result-chip sweep-chip">SWEEP −4</div>`;
   resultChip += laneComboTagsHtml(state, laneIndex, chain);
   const myCard = outcome.mine
     ? cardFaceHtml(outcome.mine, { staged: true, laneCard: true })
@@ -328,18 +331,21 @@ function drawDamageArrow(chain) {
   const scale = stageRect.width / 1280;
   const maxDmgLane = pickDamageArrowLane(chain);
   const laneEl = document.querySelector(`.lane-column[data-lane="${maxDmgLane}"] .lane-vs-divider`);
-  const lifeEl = el('rival-life-numeral');
+  const lifeEl = el('rival-life-block');
   if (!laneEl || !lifeEl) { svg.innerHTML = ''; return; }
   const a = laneEl.getBoundingClientRect();
   const b = lifeEl.getBoundingClientRect();
   const x1 = (a.left + a.width / 2 - stageRect.left) / scale;
-  const y1 = (a.top + a.height / 2 - stageRect.top) / scale;
+  const y1 = (a.top - stageRect.top) / scale;
   const x2 = (b.right - stageRect.left) / scale;
-  const y2 = (b.top + b.height / 2 - stageRect.top) / scale;
-  const midX = (x1 + x2) / 2;
+  const y2 = (b.top + 20 - stageRect.top) / scale;
+  // Two-segment arc: crest above the lane headers, then dive down the
+  // column gap into the rival LIFE block — never over cards or text.
+  const crestY = 50;
+  const diveX = x2 + 14;
   svg.setAttribute('viewBox', '0 0 1280 480');
   svg.innerHTML = `<defs><marker id="arrow-head" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#ff5a7a"/></marker></defs>
-    <path d="M ${x1} ${y1} C ${midX} ${y1 - 46}, ${midX} ${y2 + 30}, ${x2 + 8} ${y2}" fill="none" stroke="#ff5a7a" stroke-width="4" stroke-dasharray="9 6" marker-end="url(#arrow-head)"/>`;
+    <path d="M ${x1} ${y1} C ${x1} ${crestY}, ${diveX + 70} ${crestY}, ${diveX + 24} ${crestY + 46} C ${diveX} ${crestY + 90}, ${diveX - 2} ${y2 - 60}, ${x2 + 4} ${y2}" fill="none" stroke="#ff5a7a" stroke-width="4" stroke-dasharray="9 6" marker-end="url(#arrow-head)"/>`;
 }
 
 // ---------- main render ----------
@@ -375,9 +381,11 @@ function renderClash() {
   if (!captain.faceUp && state.phase === 'staging' && state.staged.some(Boolean)) {
     const powers = chain.lanes.map((l, i) => `${LANES[i]} ${l.myPower}`).join(' · ');
     chainText.textContent = `${powers} — rival face-down, reveal to read the rest`;
+    el('kill-chain-breakdown').textContent = '';
     el('kill-chain-line').classList.remove('lethal-flash');
   } else {
     chainText.textContent = killChainLineText(state, chain);
+    el('kill-chain-breakdown').textContent = killChainBreakdownText(state, chain);
     el('kill-chain-line').classList.toggle('lethal-flash', chain.lethal && state.phase === 'staging');
   }
   el('counter-wheel-diagram').innerHTML = counterWheelHtml(chain);
@@ -424,7 +432,8 @@ function renderWin() {
     el('draft-heading').textContent = 'CHOOSE A RELIC — 1 OF 3';
     el('relic-draft-row').innerHTML = draft.relicChoices.map((id) => {
       const r = RELIC_BY_ID[id];
-      return `<button class="relic-draft-card" data-relic="${id}" type="button"><span class="relic-draft-icon">${r.icon}</span><span class="relic-draft-name">${r.name}</span><span class="relic-draft-text">${r.text}</span></button>`;
+      const picked = draft.pickedRelic === id;
+      return `<button class="relic-draft-card ${picked ? 'relic-picked' : ''}" data-relic="${id}" type="button"><span class="relic-draft-icon">${r.icon}</span><span class="relic-draft-name">${r.name}</span><span class="relic-draft-text">${r.text}</span>${picked ? '<span class="relic-kept-tag">KEPT</span>' : ''}</button>`;
     }).join('');
     document.querySelectorAll('.relic-draft-card').forEach((node) => {
       node.addEventListener('click', () => pickRelicFromDraft(node.dataset.relic));
@@ -433,7 +442,7 @@ function renderWin() {
     el('draft-heading').textContent = `KEPT: ${RELIC_BY_ID[draft.pickedRelic].name} — ${RELIC_BY_ID[draft.pickedRelic].text}`;
   }
   el('campaign-map-strip').innerHTML = campaignMapStripHtml();
-  el('next-duel-button').disabled = !(draft && draft.step === 'done');
+  el('next-duel-button').disabled = !(draft && (draft.step === 'done' || draft.pickedRelic));
 }
 
 function renderLoss() {
