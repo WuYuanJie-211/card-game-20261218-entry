@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>One Beat Ahead — a card duel about stacking your deck</title>
+<link rel="stylesheet" href="css/table.css">
+<link rel="stylesheet" href="css/cards.css">
+</head>
+<body>
+<div id="stage">
+  <!-- top bar -->
+  <header id="topbar">
+    <div class="match-score"><span class="ms-label">MATCH</span>
+      <span class="ms-you">YOU <b id="wins-you">0</b></span><span class="ms-dash">—</span><span class="ms-bank"><b id="wins-bank">0</b> BANKER</span>
+    </div>
+    <div id="round-tab">ROUND <b id="round-no">1</b></div>
+    <div class="target-box"><span class="target-label">TARGET</span><span class="target-seven">7</span>
+      <span class="pips" id="target-pips" aria-hidden="true"></span>
+    </div>
+  </header>
+
+  <!-- banker side -->
+  <section id="banker-zone">
+    <div class="zone-head"><span class="zone-name">THE BANKER</span><span class="zone-note" id="banker-note">he plays to land on 7</span></div>
+    <div class="piles">
+      <div class="pile" id="bank-pile-cut">
+        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="pile-total" id="bank-total-cut">0</span></div>
+        <div class="pile-cards" id="bank-cards-cut"></div>
+      </div>
+      <div class="pile" id="bank-pile-set">
+        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="pile-total" id="bank-total-set">0</span></div>
+        <div class="pile-cards" id="bank-cards-set"></div>
+      </div>
+      <div class="side-stack">
+        <div class="mini-label">BANKER HAND</div>
+        <div class="backs" id="bank-backs"></div>
+        <div class="mini-label" style="margin-top:8px">HIS DISCARD SHOWS</div>
+        <div class="discard-slot" id="bank-discard"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- middle: stack tray + message -->
+  <section id="midline">
+    <div id="stack-tray">
+      <div class="tray-label">YOUR DECK — TOP CARDS</div>
+      <div class="tray-cards" id="tray-cards"></div>
+      <div class="tray-hint" id="tray-hint">STACK reorders the top two. Once a round.</div>
+    </div>
+    <div id="message" role="status">Your move.</div>
+    <div id="turn-lamp"><span id="turn-who">YOUR TURN</span></div>
+  </section>
+
+  <!-- player side -->
+  <section id="player-zone">
+    <div class="piles">
+      <div class="pile" id="you-pile-cut">
+        <div class="pile-head"><span class="pile-suit suit-spade">♠◆</span><span class="pile-name">CUT</span><span class="pile-total" id="you-total-cut">0</span><span class="pile-need" id="you-need-cut"></span></div>
+        <div class="pile-cards" id="you-cards-cut"></div>
+      </div>
+      <div class="pile" id="you-pile-set">
+        <div class="pile-head"><span class="pile-suit suit-heart">♥♣</span><span class="pile-name">SET</span><span class="pile-total" id="you-total-set">0</span><span class="pile-need" id="you-need-set"></span></div>
+        <div class="pile-cards" id="you-cards-set"></div>
+      </div>
+      <div class="side-stack">
+        <div class="mini-label">YOUR DISCARD SHOWS</div>
+        <div class="discard-slot" id="you-discard"></div>
+        <div class="mini-label" style="margin-top:8px">DECK <span id="deck-count">17</span> · STACK <span id="stack-left">1/1</span></div>
+      </div>
+    </div>
+    <div id="hand-row">
+      <div id="hand"></div>
+      <div id="actions">
+        <button id="btn-stack" class="act act-stack">STACK <kbd>S</kbd></button>
+        <button id="btn-play" class="act act-play" disabled>PLAY <kbd>⏎</kbd></button>
+        <button id="btn-discard" class="act act-discard" disabled>DISCARD</button>
+        <div class="act-hint" id="act-hint">Pick a card, then a pile. Keys 1–5 pick, C / T choose pile.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- overlays -->
+  <div id="overlay-title" class="overlay">
+    <div class="title-card">
+      <div class="title-seven">7</div>
+      <h1>ONE BEAT AHEAD</h1>
+      <p class="tagline">You don't win with the biggest card.<br>You win by stacking your deck — then being right.</p>
+      <div class="howto">
+        <div><b>STACK</b> — once a round, reorder the top two cards of your deck.</div>
+        <div><b>PLAY</b> — lay a card on CUT ♠◆ or SET ♥♣. On-suit counts full, off-suit counts half.</div>
+        <div><b>LAND ON 7</b> — your better pile is your score. Exactly 7 with a BOLT in play is a <b>BIG SEVEN</b> and takes the round outright.</div>
+        <div>First to <b>3 round wins</b> takes the match. One lifeline per match replays a lost round.</div>
+      </div>
+      <button id="btn-start" class="big-btn">PLAY</button>
+      <div class="title-foot">keyboard &amp; mouse · 1–5 pick a card · S stacks · C / T pick a pile · ⏎ plays</div>
+    </div>
+  </div>
+
+  <div id="overlay-stack" class="overlay hidden">
+    <div class="stack-card">
+      <h2>STACK YOUR DECK</h2>
+      <p>These are the top two cards of your deck. Keep the order, or swap them — the left card is drawn first.</p>
+      <div class="stack-pair" id="stack-pair"></div>
+      <div class="stack-btns">
+        <button id="btn-keep" class="big-btn">KEEP ORDER</button>
+        <button id="btn-swap" class="big-btn alt">SWAP THEM</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-end" class="overlay hidden">
+    <div class="end-card">
+      <div id="end-stamp">BIG SEVEN</div>
+      <div id="end-line">YOU 7 · BANKER 6</div>
+      <div id="end-sub">WON ROUND 3</div>
+      <div id="end-match">MATCH: YOU 3 — 1 BANKER</div>
+      <div class="end-btns">
+        <button id="btn-next" class="big-btn">NEXT ROUND</button>
+        <button id="btn-lifeline" class="big-btn alt hidden">USE LIFELINE — REPLAY ROUND</button>
+        <button id="btn-again" class="big-btn hidden">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dimmer" class="hidden"></div>
+</div>
+<script src="js/deck.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/shots.js"></script>
+</body>
+</html>
